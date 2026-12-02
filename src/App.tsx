@@ -15,6 +15,8 @@ import {
 import { Sidebar } from "./components/Sidebar";
 import { Detail } from "./components/Detail";
 import { AddModal } from "./components/AddModal";
+import { AppearanceModal } from "./components/AppearanceModal";
+import { applyAppearance, loadAppearance } from "./theme";
 
 const POLL_MS = 2000;
 
@@ -60,6 +62,19 @@ export default function App() {
   /** which terminal tab each project shows: undefined = main command, n = extra command n */
   const [tab, setTab] = useState<Record<string, number | undefined>>({});
   const [modal, setModal] = useState<{ project?: Project } | null>(null);
+  const [appearance, setAppearance] = useState(false);
+
+  // "Same as Mac": follow the system when it switches between light and dark
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = () => {
+      const a = loadAppearance();
+      if (a.mode === "system") applyAppearance(a);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const setRun = useCallback((id: string, on: boolean) => setRunning((s) => setHas(s, id, on)), []);
 
@@ -295,6 +310,7 @@ export default function App() {
         onAdd={() => setModal({})}
         onImport={importList}
         onExport={exportList}
+        onAppearance={() => setAppearance(true)}
       />
       {current ? (
         <Detail
@@ -321,6 +337,7 @@ export default function App() {
         </main>
       )}
       {modal && <AddModal project={modal.project} onCancel={() => setModal(null)} onSave={save} />}
+      {appearance && <AppearanceModal onClose={() => setAppearance(false)} />}
     </div>
   );
 }

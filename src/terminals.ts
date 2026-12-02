@@ -2,6 +2,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
 import { api } from "./api";
+import { onTermColors, termColors } from "./theme";
 
 type Entry = {
   term: Terminal;
@@ -29,20 +30,29 @@ export function setErrorListener(fn: ErrorListener) {
   onErrors = fn;
 }
 
+// a new look applies to every open terminal right away
+onTermColors((c) => {
+  for (const e of entries.values()) {
+    e.term.options.theme = c.theme;
+    e.term.options.fontSize = c.fontSize;
+    try {
+      e.fit.fit();
+    } catch {
+      /* not visible */
+    }
+  }
+});
+
 function createEntry(id: string): Entry {
+  const colors = termColors();
   const term = new Terminal({
     fontFamily: '"JetBrains Mono", "Cascadia Mono", Menlo, Consolas, ui-monospace, monospace',
-    fontSize: 13,
+    fontSize: colors.fontSize,
     lineHeight: 1.25,
     cursorBlink: true,
     scrollback: 5000,
     allowProposedApi: true, // needed for search highlights
-    theme: {
-      background: "#0A0E13",
-      foreground: "#E6EDF3",
-      cursor: "#00ADD8",
-      selectionBackground: "#264F66",
-    },
+    theme: colors.theme,
   });
   const fit = new FitAddon();
   const search = new SearchAddon();
@@ -135,19 +145,6 @@ export function termText(id: string): string {
   return out.join("\n") + "\n";
 }
 
-const MATCH = {
-  matchBackground: "#264F66",
-  activeMatchBackground: "#00ADD8",
-  matchOverviewRuler: "#00ADD8",
-  activeMatchColorOverviewRuler: "#5cd6f2",
-};
-const ERROR_MATCH = {
-  matchBackground: "#5a1d1d",
-  activeMatchBackground: "#c0392b",
-  matchOverviewRuler: "#f07070",
-  activeMatchColorOverviewRuler: "#ff9090",
-};
-
 /** Find text (or, with `errors`, error words) and highlight every match. */
 export function find(id: string, query: string, back = false, opts: { errors?: boolean; caseSensitive?: boolean } = {}) {
   const e = getTerm(id);
@@ -157,8 +154,8 @@ export function find(id: string, query: string, back = false, opts: { errors?: b
     return;
   }
   const o: ISearchOptions = opts.errors
-    ? { regex: true, caseSensitive: false, decorations: ERROR_MATCH }
-    : { caseSensitive: opts.caseSensitive, decorations: MATCH };
+    ? { regex: true, caseSensitive: false, decorations: termColors().errorMatch }
+    : { caseSensitive: opts.caseSensitive, decorations: termColors().match };
   const q = opts.errors ? ERROR_SEARCH : query;
   if (back) e.search.findPrevious(q, o);
   else e.search.findNext(q, o);

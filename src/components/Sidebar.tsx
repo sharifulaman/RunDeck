@@ -12,6 +12,7 @@ type Props = {
   onAdd: () => void;
   onImport: () => void;
   onExport: () => void;
+  onAppearance: () => void;
 };
 
 const Play = () => (
@@ -48,7 +49,7 @@ export function errorCount(p: Project, live: Live) {
   return n;
 }
 
-function Menu({ onImport, onExport }: { onImport: () => void; onExport: () => void }) {
+function Menu({ onImport, onExport, onAppearance }: { onImport: () => void; onExport: () => void; onAppearance: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -74,19 +75,28 @@ function Menu({ onImport, onExport }: { onImport: () => void; onExport: () => vo
         <div className="menu" role="menu">
           <button type="button" role="menuitem" onClick={pick(onImport)}>Import projects…</button>
           <button type="button" role="menuitem" onClick={pick(onExport)}>Export projects…</button>
+          <button type="button" role="menuitem" onClick={pick(onAppearance)}>Appearance…</button>
         </div>
       )}
     </div>
   );
 }
 
-export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport }: Props) {
+export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport, onAppearance }: Props) {
   return (
     <aside className="sidebar">
       <div className="side-head">
         <span className="eyebrow">Projects · {projects.length}</span>
         <div className="row tight">
-          <Menu onImport={onImport} onExport={onExport} />
+          <button type="button" className="btn icon" aria-label="Appearance" title="Appearance: dark / light mode, colors" onClick={onAppearance}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-1.8a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22z" />
+              <circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="7" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="16.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+          <Menu onImport={onImport} onExport={onExport} onAppearance={onAppearance} />
           <button type="button" className="btn outline" onClick={onAdd}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
