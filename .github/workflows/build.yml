@@ -6,6 +6,9 @@ on:
     branches: [main, fixthis]
     tags: ["v*"]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -66,3 +69,12 @@ jobs:
           name: RunDeck-${{ matrix.label }}
           path: ${{ matrix.artifact }}
           if-no-files-found: warn
+
+      # On a version tag (e.g. v0.1.0), attach the installers to a GitHub Release.
+      # The download page (website/index.html) links to the newest release's files.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact }}
+          fail_on_unmatched_files: false

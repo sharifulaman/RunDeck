@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunDeck — run all your backend projects from one window</title>
+<meta name="description" content="RunDeck is a desktop app that starts, stops and watches your backend projects. Go, Node.js, Python, Java, PHP, Rust and Docker Compose. Free for Windows, macOS and Linux.">
+<meta property="og:title" content="RunDeck — run all your backend projects from one window">
+<meta property="og:description" content="Add a folder and a command once. Press Run. Watch the live terminal. Free for Windows, macOS and Linux.">
+<meta property="og:image" content="icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d1117; --side: #11161d; --card: #161b22; --card2: #141a21; --deep: #0a0e13;
+  --line: #2a313c; --line2: #3a424d; --text: #e6edf3; --text2: #c9d4df; --muted: #9ba7b4; --dim: #6b7785;
+  --accent: #00add8; --accent-ink: #5cd6f2; --accent-text: #03212a; --accent-soft: #10303a;
+  --green: #3fb950; --amber: #f5a524; --red: #f07070;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, ui-monospace, monospace;
+  --max: 1160px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-ink); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+.mono { font-family: var(--mono); }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent-ink); }
+h1, h2, h3 { line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: clamp(28px, 3.6vw, 40px); }
+.lead { color: var(--muted); font-size: 18px; max-width: 640px; }
+
+/* nav */
+nav { position: sticky; top: 0; z-index: 10; background: rgba(13,17,23,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--text); }
+.brand:hover { text-decoration: none; }
+.brand img { width: 30px; height: 30px; border-radius: 7px; }
+.nav-links { display: flex; align-items: center; gap: 26px; font-size: 14px; }
+.nav-links a { color: var(--muted); }
+.nav-links a:hover { color: var(--text); text-decoration: none; }
+@media (max-width: 720px) { .nav-links a:not(.btn) { display: none; } }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font-weight: 700; font-size: 15px; cursor: pointer; font-family: inherit; }
+.btn:hover { text-decoration: none; border-color: #566170; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn.primary:hover { background: #12c0ec; border-color: #12c0ec; }
+.btn.sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 8px; }
+.btn.xl { height: 56px; padding: 0 28px; font-size: 17px; border-radius: 12px; }
+.btn svg { flex: none; }
+
+/* hero */
+.hero { position: relative; padding: 88px 0 40px; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: -200px -10% auto; height: 700px; background: radial-gradient(ellipse at 50% 0%, rgba(0,173,216,.22), transparent 62%); pointer-events: none; }
+.hero .wrap { position: relative; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.hero h1 { font-size: clamp(40px, 6.4vw, 72px); font-weight: 800; max-width: 900px; }
+.hero h1 em { font-style: normal; color: var(--accent-ink); }
+.hero .lead { margin: 0 auto; font-size: clamp(17px, 2vw, 20px); }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card2); color: var(--text2); font-size: 13px; font-weight: 600; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,.2); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 6px; }
+.sub-cta { color: var(--dim); font-size: 13px; margin: 0; }
+.sub-cta a { color: var(--muted); text-decoration: underline; }
+
+/* app mockup */
+.shot { margin: 56px auto 0; max-width: 1040px; border-radius: 14px; border: 1px solid var(--line2); background: var(--bg); box-shadow: 0 40px 120px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.02); overflow: hidden; text-align: left; }
+.titlebar { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+.titlebar i { width: 12px; height: 12px; border-radius: 50%; background: #3a424d; }
+.titlebar i:nth-child(1) { background: #f06b5f; } .titlebar i:nth-child(2) { background: #f5bf4f; } .titlebar i:nth-child(3) { background: #5fc454; }
+.titlebar span { margin-left: auto; margin-right: auto; font-size: 12px; color: var(--muted); font-weight: 600; transform: translateX(-24px); }
+.app { display: flex; height: 480px; font-size: 13px; }
+.m-side { width: 300px; flex: none; padding: 16px 12px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.m-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+.m-head .eyebrow { color: var(--muted); font-size: 10.5px; }
+.m-add { font-size: 12px; font-weight: 600; color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 7px; padding: 4px 9px; }
+.m-card { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); display: flex; flex-direction: column; gap: 6px; }
+.m-card.sel { border-color: var(--accent); background: #172029; }
+.m-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-name { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+.badge { padding: 1px 7px; border-radius: 5px; background: var(--deep); border: 1px solid var(--line2); font-size: 10.5px; font-weight: 600; color: var(--text2); }
+.badge.err { color: var(--red); border-color: #7a3030; background: #2a1010; }
+.st { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.st .d { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.st.on { color: var(--green); } .st.on .d { background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,.18); }
+.st.bad { color: var(--red); } .st.bad .d { background: var(--red); }
+.m-path { font-family: var(--mono); font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; }
+.m-path b { font-weight: 500; color: var(--dim); } .m-path b.up { color: var(--green); }
+.m-act { display: flex; align-items: center; gap: 6px; }
+.m-act code { flex: 1; font-family: var(--mono); font-size: 11px; color: var(--text2); background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-btn { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: var(--accent); color: var(--accent-text); }
+.m-btn.stop { background: var(--amber); color: #1a1203; }
+.m-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 18px 20px; gap: 14px; }
+.m-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.m-title h4 { margin: 0; font-size: 20px; }
+.pill { font-size: 11.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid #2f6d3a; color: var(--green); background: rgba(63,185,80,.08); }
+.pill.w { border-color: #2f5b6d; color: var(--accent-ink); background: rgba(0,173,216,.08); }
+.m-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.m-fact { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 9px 11px; min-width: 0; }
+.m-fact .eyebrow { color: var(--muted); font-size: 10px; letter-spacing: 1px; }
+.m-fact div:last-child { font-family: var(--mono); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term { flex: 1; min-height: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--deep); display: flex; flex-direction: column; overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+.tabs span { font-size: 11.5px; font-weight: 600; padding: 5px 12px; color: var(--muted); border-radius: 6px 6px 0 0; }
+.tabs span.on { color: var(--text); background: var(--card); border: 1px solid var(--line); border-bottom-color: var(--card); margin-bottom: -1px; }
+.out { flex: 1; padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--text2); overflow: hidden; white-space: pre; }
+.out .g { color: var(--green); } .out .c { color: var(--accent-ink); } .out .y { color: var(--amber); } .out .m { color: var(--dim); }
+.cursor { display: inline-block; width: 7px; height: 14px; background: var(--text2); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (max-width: 860px) { .m-side { display: none; } .m-facts { grid-template-columns: repeat(2, 1fr); } .app { height: 440px; } }
+
+/* sections */
+section { padding: 96px 0; }
+.sec-head { display: flex; flex-direction: column; gap: 14px; margin-bottom: 44px; }
+.sec-head.center { align-items: center; text-align: center; }
+.sec-head.center .lead { margin: 0 auto; }
+
+/* languages */
+.langs { padding: 28px 0 0; }
+.langs p { text-align: center; color: var(--dim); font-size: 13px; margin: 0 0 16px; font-weight: 600; letter-spacing: .5px; }
+.lang-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.lang-row span { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); font-size: 14px; font-weight: 600; color: var(--text2); }
+
+/* steps */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.step { position: relative; padding: 26px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); }
+.step .n { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); font-weight: 800; font-family: var(--mono); margin-bottom: 16px; border: 1px solid #0a6d86; }
+.step h3 { font-size: 19px; margin-bottom: 8px; }
+.step p { margin: 0; color: var(--muted); font-size: 15px; }
+.step code { font-family: var(--mono); font-size: 13px; background: var(--deep); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; color: var(--text2); }
+@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+
+/* features */
+.features { background: linear-gradient(180deg, transparent, rgba(22,27,34,.6) 20%, rgba(22,27,34,.6) 80%, transparent); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.feat { padding: 24px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); transition: border-color .15s, transform .15s; }
+.feat:hover { border-color: var(--line2); transform: translateY(-2px); }
+.feat .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--deep); border: 1px solid var(--line2); color: var(--accent-ink); margin-bottom: 16px; }
+.feat h3 { font-size: 17px; margin-bottom: 6px; }
+.feat p { margin: 0; color: var(--muted); font-size: 14.5px; }
+@media (max-width: 960px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+
+/* themes */
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.th { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.th .sw { height: 74px; display: flex; padding: 10px; gap: 6px; }
+.th .sw i { flex: 1; border-radius: 5px; }
+.th .sw i:first-child { flex: .55; }
+.th .lbl { padding: 8px 12px; font-size: 13px; font-weight: 600; background: var(--card2); color: var(--text2); border-top: 1px solid var(--line); display: flex; justify-content: space-between; }
+.th .lbl span { color: var(--dim); font-weight: 500; font-size: 12px; }
+
+/* download */
+.dl { position: relative; }
+.dl::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 100%, rgba(0,173,216,.14), transparent 60%); pointer-events: none; }
+.os-grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.os { padding: 28px; border-radius: 16px; border: 1px solid var(--line); background: var(--card2); display: flex; flex-direction: column; gap: 14px; }
+.os.mine { border-color: var(--accent); background: #131d25; box-shadow: 0 0 0 4px rgba(0,173,216,.08); }
+.os-top { display: flex; align-items: center; gap: 14px; }
+.os-top svg { color: var(--text); }
+.os h3 { font-size: 21px; }
+.os .req { color: var(--dim); font-size: 13px; margin: 0; }
+.os .files { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.file { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font-weight: 600; font-size: 14px; }
+.file:hover { text-decoration: none; border-color: var(--accent); }
+.file small { color: var(--dim); font-family: var(--mono); font-weight: 500; font-size: 12px; }
+.file .arr { color: var(--accent-ink); }
+.file.rec { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.file.rec small { color: #07475a; } .file.rec .arr { color: var(--accent-text); }
+.tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid #0a6d86; visibility: hidden; }
+.os.mine .tag { visibility: visible; }
+.ver { position: relative; text-align: center; color: var(--dim); font-size: 13px; margin-top: 26px; }
+@media (max-width: 960px) { .os-grid { grid-template-columns: 1fr; } }
+
+/* faq */
+.faq { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+details { border: 1px solid var(--line); background: var(--card2); border-radius: 12px; padding: 0 20px; }
+details[open] { border-color: var(--line2); }
+summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; gap: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--accent-ink); font-size: 22px; line-height: 1; font-weight: 400; }
+details[open] summary::after { content: "–"; }
+details p, details ol { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+details ol { padding-left: 20px; }
+details code { font-family: var(--mono); font-size: 13px; background: var(--deep); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; color: var(--text2); }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0; color: var(--dim); font-size: 13px; }
+footer .owner { color: var(--text2); font-weight: 600; }
+footer .owner:hover { color: var(--accent-ink); }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cursor { animation: none; } html { scroll-behavior: auto; } }
+/* ===== modern layer: glass, glow, gradients, bento ===== */
+:root { --grad: linear-gradient(135deg, #5cd6f2 0%, #00add8 45%, #7c8cff 100%); --grad-btn: linear-gradient(135deg, #67e0f7, #00add8 55%, #4d8dff); --glass: rgba(22,27,34,.55); --glass-line: rgba(255,255,255,.08); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(0,173,216,.18), transparent 60%),
+    radial-gradient(800px 520px at 92% 8%, rgba(124,92,255,.15), transparent 60%),
+    linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px) 0 0 / 52px 52px,
+    linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px) 0 0 / 52px 52px;
+  -webkit-mask-image: linear-gradient(#000 35%, transparent 95%); mask-image: linear-gradient(#000 35%, transparent 95%); }
+
+/* floating pill nav */
+nav { top: 12px; margin-top: 12px; padding: 0 16px; background: transparent; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+nav .wrap { height: 58px; padding: 0 10px 0 18px; border: 1px solid var(--glass-line); border-radius: 999px; background: rgba(17,22,29,.62); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+
+/* buttons */
+.btn { transition: transform .15s, box-shadow .2s, border-color .2s, filter .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:not(.primary) { background: rgba(255,255,255,.04); border-color: var(--glass-line); }
+.btn:not(.primary):hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.2); }
+.btn.primary { background: var(--grad-btn); border-color: transparent; color: #03212a; box-shadow: 0 8px 28px rgba(0,173,216,.35), inset 0 1px 0 rgba(255,255,255,.4); }
+.btn.primary:hover { background: var(--grad-btn); filter: brightness(1.08); box-shadow: 0 12px 40px rgba(0,173,216,.5), inset 0 1px 0 rgba(255,255,255,.4); }
+
+/* hero */
+.hero { padding-top: 72px; }
+.hero h1 { font-size: clamp(44px, 7.4vw, 84px); letter-spacing: -0.045em; line-height: 1.02; text-wrap: balance; }
+.hero h1 em { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chip { background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.chip .dot { animation: pulse 2s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(63,185,80,.5); } 100% { box-shadow: 0 0 0 10px rgba(63,185,80,0); } }
+.shot { border: 1px solid transparent; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(160deg, rgba(92,214,242,.65), rgba(124,92,255,.35) 40%, rgba(255,255,255,.06)) border-box; box-shadow: 0 60px 140px rgba(0,173,216,.16), 0 40px 100px rgba(0,0,0,.6); }
+
+/* section heads */
+.sec-head .eyebrow { width: fit-content; padding: 5px 13px; border-radius: 999px; background: rgba(0,173,216,.1); border: 1px solid rgba(0,173,216,.28); letter-spacing: 1.2px; }
+h2 { letter-spacing: -0.035em; }
+
+/* language pills */
+.lang-row span { background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .2s, transform .2s; }
+.lang-row span:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+/* stats */
+.stats { padding: 56px 0 0; }
+.stats .wrap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stat { padding: 22px 16px; border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass); text-align: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.stat b { display: block; font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.03em; line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { color: var(--muted); font-size: 14px; }
+@media (max-width: 700px) { .stats .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* steps */
+.step { background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.step .n { background: var(--grad-btn); color: #03212a; border: 0; box-shadow: 0 6px 22px rgba(0,173,216,.35); }
+
+/* bento features */
+.features { background: none; }
+.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.feat { position: relative; overflow: hidden; padding: 26px; background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: opacity .6s ease, transform .6s ease, border-color .25s; }
+.feat:hover { border-color: rgba(92,214,242,.35); }
+.feat::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(380px circle at var(--x, 50%) var(--y, 0%), rgba(0,173,216,.15), transparent 60%); }
+.feat:hover::before { opacity: 1; }
+.feat .ic { background: linear-gradient(135deg, rgba(92,214,242,.18), rgba(124,92,255,.2)); border-color: rgba(92,214,242,.3); }
+.feat:nth-child(1), .feat:nth-child(7), .feat:nth-child(9) { grid-column: span 2; }
+.feat:nth-child(1) { background: linear-gradient(135deg, rgba(0,173,216,.14), var(--glass) 60%); }
+.feat:nth-child(1) h3, .feat:nth-child(9) h3 { font-size: 22px; }
+.feat:nth-child(1) p, .feat:nth-child(9) p { font-size: 16px; max-width: 520px; }
+@media (max-width: 960px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feat:nth-child(7), .feat:nth-child(9) { grid-column: auto; } }
+@media (max-width: 620px) { .grid { grid-template-columns: minmax(0, 1fr); } .feat:nth-child(1) { grid-column: auto; } }
+
+/* themes, download, faq */
+.th { transition: transform .2s, border-color .2s; }
+.th:hover { transform: translateY(-4px); border-color: var(--accent); }
+.fd { background: linear-gradient(var(--card2), var(--card2)) padding-box, linear-gradient(160deg, rgba(92,214,242,.7), rgba(124,92,255,.4) 50%, rgba(255,255,255,.08)) border-box; border: 1px solid transparent; box-shadow: 0 0 120px rgba(0,173,216,.15), 0 30px 80px rgba(0,0,0,.45); }
+.rows, details { background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.drow { transition: background .15s; }
+.drow:hover { background: rgba(255,255,255,.04); }
+@media (prefers-reduced-motion: reduce) { .chip .dot { animation: none; } .btn, .th, .lang-row span { transition: none; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">RunDeck</a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn primary sm" href="#download">Download</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="chip"><span class="dot"></span>Free for Windows, macOS and Linux</span>
+    <h1>All your backends.<br><em>One Run button.</em></h1>
+    <p class="lead">Add a project folder and its command once. Press <b>Run</b> and RunDeck starts it, like <span class="mono">cd backend &amp;&amp; go run main.go</span>. Open the live terminal any time to watch the output or type into it.</p>
+    <div class="cta">
+      <a class="btn primary xl" id="hero-dl" href="#download">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
+        <span id="hero-dl-text">Download RunDeck</span>
+      </a>
+      <a class="btn xl" href="#how">See how it works</a>
+    </div>
+    <p class="sub-cta" id="hero-sub">Version <span class="ver-num">0.1.0</span> · <a href="#download">Other systems</a></p>
+
+    <div class="shot reveal" aria-label="Picture of the RunDeck window">
+      <div class="titlebar"><i></i><i></i><i></i><span>RunDeck</span></div>
+      <div class="app">
+        <div class="m-side">
+          <div class="m-head"><span class="eyebrow">Projects · 4</span><span class="m-add">+ Add project</span></div>
+          <div class="m-card sel">
+            <div class="m-row"><span class="m-name">api-gateway <span class="badge">Go</span></span><span class="st on"><span class="d"></span>Running</span></div>
+            <div class="m-path"><span>~/work/api-gateway</span><b class="up">:8080</b></div>
+            <div class="m-act"><code>go run main.go</code><span class="m-btn stop">■ Stop</span></div>
+          </div>
+          <div class="m-card">
+            <div class="m-row"><span class="m-name">web <span class="badge">Node.js</span></span><span class="st on"><span class="d"></span>Running</span></div>
+            <div class="m-path"><span>~/work/web</span><b class="up">:5173</b></div>
+            <div class="m-act"><code>pnpm dev</code><span class="m-btn stop">■ Stop</span></div>
+          </div>
+          <div class="m-card">
+            <div class="m-row"><span class="m-name">billing <span class="badge">Python</span> <span class="badge err">⚠ 3</span></span><span class="st bad"><span class="d"></span>Crashed (1)</span></div>
+            <div class="m-path"><span>~/work/billing</span><b>:8000</b></div>
+            <div class="m-act"><code>python manage.py runserver</code><span class="m-btn">▶ Run</span></div>
+          </div>
+          <div class="m-card">
+            <div class="m-row"><span class="m-name">infra <span class="badge">Docker</span></span><span class="st"><span class="d"></span>Stopped</span></div>
+            <div class="m-path"><span>~/work/infra</span><b>:5432</b></div>
+            <div class="m-act"><code>docker compose up</code><span class="m-btn">▶ Run</span></div>
+          </div>
+        </div>
+        <div class="m-main">
+          <div class="m-title"><h4>api-gateway</h4><span class="badge">Go</span><span class="pill">Running</span><span class="pill w">↻ Auto-reload</span></div>
+          <div class="m-facts">
+            <div class="m-fact"><div class="eyebrow">Port</div><div><span style="color:var(--green)">●</span> 8080 listening</div></div>
+            <div class="m-fact"><div class="eyebrow">Uptime</div><div id="uptime">00:12:41</div></div>
+            <div class="m-fact"><div class="eyebrow">CPU</div><div id="cpu">2.4 %</div></div>
+            <div class="m-fact"><div class="eyebrow">Memory</div><div>38 MB</div></div>
+          </div>
+          <div class="term">
+            <div class="tabs"><span class="on">Main</span><span>Test</span><span>Build</span></div>
+            <div class="out" id="out"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="langs">
+  <div class="wrap">
+    <p>FINDS THE RIGHT COMMAND FOR YOU</p>
+    <div class="lang-row">
+      <span>Go</span><span>Node.js · npm · pnpm · yarn · bun</span><span>Python · Django</span><span>Java · Maven · Gradle</span><span>PHP · Laravel</span><span>Rust</span><span>Docker Compose</span><span>Any command you type</span>
+    </div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="wrap">
+    <div class="stat"><b>3</b><span>platforms</span></div>
+    <div class="stat"><b>7</b><span>stacks detected for you</span></div>
+    <div class="stat"><b>11</b><span>color themes</span></div>
+    <div class="stat"><b>1</b><span>click to run</span></div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="eyebrow">How it works</span>
+      <h2>Set it up once. Run it forever.</h2>
+      <p class="lead">No more five terminal windows and remembering which folder needs which command.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="n">1</div>
+        <h3>Pick a folder</h3>
+        <p>Choose your project folder. RunDeck looks inside and fills in the language, the command and the port for you, for example <code>pnpm dev</code> or <code>./mvnw spring-boot:run</code>.</p>
+      </div>
+      <div class="step reveal">
+        <div class="n">2</div>
+        <h3>Press Run</h3>
+        <p>The command starts inside that folder, in a real terminal. A green dot shows when your server is listening, and one click opens it in the browser.</p>
+      </div>
+      <div class="step reveal">
+        <div class="n">3</div>
+        <h3>Press Stop</h3>
+        <p>RunDeck ends the whole program, including anything it started, so the port is free again. For Docker Compose it stops the containers too.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Features</span>
+      <h2>Everything you need while you build</h2>
+      <p class="lead">Small things that save you time every day.</p>
+    </div>
+    <div class="grid">
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg></div>
+        <h3>A real live terminal</h3>
+        <p>Colors, prompts and input all work. Type into your program, search the output, and keep each terminal even when it is hidden.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3>Auto-reload on save</h3>
+        <p>Save a code file and the project restarts by itself. Choose folders to ignore so builds and logs do not trigger it.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+        <h3>Restart when it crashes</h3>
+        <p>Turn on auto-restart and a crashed server comes back up. Error lines are counted on each project, so you spot problems fast.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3>Port, CPU and memory</h3>
+        <p>See whether your port is listening, how long it has been up, and how much CPU and memory the project and its children use.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg></div>
+        <h3>Extra commands as tabs</h3>
+        <p>Keep Test, Build, Migrate or Lint next to the main command. Each one runs in its own terminal tab.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>
+        <h3>Environment and .env</h3>
+        <p>Set environment variables per project, or load the project's <span class="mono">.env</span> file before it starts.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10.5 6"/></svg></div>
+        <h3>Git and SSH setup</h3>
+        <p>Set your Git name and email, make an SSH key and test it with GitHub, GitLab or Bitbucket, all from inside the app.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 9l6-6 6 6M4 21h16"/></svg></div>
+        <h3>Import and export</h3>
+        <p>Save your project list to a file and load it on another computer, or share the same setup with your team.</p>
+      </div>
+      <div class="feat reveal">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-1.8a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22z"/></svg></div>
+        <h3>Make it yours</h3>
+        <p>11 color themes, dark, light or follow the system, your own accent and button colors, and an optional see-through glass window.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="themes">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="eyebrow">Appearance</span>
+      <h2>Pick a look you like</h2>
+      <p class="lead">The terminal colors change with the theme, so everything matches.</p>
+    </div>
+    <div class="themes reveal" id="themes-grid"></div>
+  </div>
+</section>
+
+<section id="download" class="dl">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="eyebrow">Download</span>
+      <h2>Get RunDeck for free</h2>
+      <p class="lead">Pick your system. Install it, open it, and add your first project.</p>
+    </div>
+    <div class="os-grid">
+      <div class="os reveal" data-os="windows">
+        <div class="os-top">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.1H3V5.1zm0 13.8 7.4 1.1v-7.1H3v6zm8.3 1.2L21 21.5v-8.6h-9.7v7.2zm0-16.2v7.2H21V2.5l-9.7 1.4z"/></svg>
+          <h3>Windows</h3><span class="tag">Your system</span>
+        </div>
+        <p class="req">Windows 10 or 11, 64-bit</p>
+        <div class="files">
+          <a class="file rec" data-asset="win-exe" href="#">Installer <small>.exe</small><span class="arr">↓</span></a>
+          <a class="file" data-asset="win-msi" href="#">MSI package <small>.msi</small><span class="arr">↓</span></a>
+        </div>
+      </div>
+      <div class="os reveal" data-os="mac">
+        <div class="os-top">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.6 1.3-.1 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.3 3-2.5.9-1.4 1.3-2.7 1.4-2.8-.1 0-2.4-.9-2.4-4.2zM13.9 5c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
+          <h3>macOS</h3><span class="tag">Your system</span>
+        </div>
+        <p class="req">macOS 10.15 or newer · Apple Silicon and Intel</p>
+        <div class="files">
+          <a class="file rec" data-asset="mac-dmg" href="#">Disk image <small>.dmg</small><span class="arr">↓</span></a>
+        </div>
+      </div>
+      <div class="os reveal" data-os="linux">
+        <div class="os-top">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.3.3 2.2-.3 3.4-.8 1.5-2.8 3.8-3 6.6-.1 1 .2 1.8.8 2.3-.6.4-1.3 1-1 1.8.4 1 2.2.6 3.4 1.1 1.1.4 2.1.4 2.7-.4h2c.6.8 1.6.8 2.7.4 1.2-.5 3-.1 3.4-1.1.3-.8-.4-1.4-1-1.8.6-.5.9-1.3.8-2.3-.2-2.8-2.2-5.1-3-6.6-.6-1.2-.3-2.1-.3-3.4C15.6 3.9 14.2 2 12 2zm-1.3 3.6c.5 0 .8.6.8 1.2s-.2.9-.5 1l-.6-.1c-.3-.2-.5-.5-.5-1 0-.6.3-1.1.8-1.1zm2.6 0c.5 0 .8.5.8 1.1 0 .4-.1.7-.4.9l-.7.2c-.2-.2-.4-.5-.4-1 0-.7.3-1.2.7-1.2zM12 8.5c.9 0 2 .6 2 1 0 .3-1.2 1.1-2 1.1s-2-.8-2-1.1c0-.4 1.1-1 2-1z"/></svg>
+          <h3>Linux</h3><span class="tag">Your system</span>
+        </div>
+        <p class="req">64-bit · Ubuntu, Debian, Fedora and others</p>
+        <div class="files">
+          <a class="file rec" data-asset="linux-appimage" href="#">AppImage <small>any distro</small><span class="arr">↓</span></a>
+          <a class="file" data-asset="linux-deb" href="#">Ubuntu / Debian <small>.deb</small><span class="arr">↓</span></a>
+          <a class="file" data-asset="linux-rpm" href="#">Fedora / RHEL <small>.rpm</small><span class="arr">↓</span></a>
+        </div>
+      </div>
+    </div>
+    <p class="ver" id="ver-line">Version <span class="ver-num">0.1.0</span> · <a id="all-releases" href="#">All releases</a></p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="eyebrow">FAQ</span>
+      <h2>Questions</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Is RunDeck free?</summary>
+        <p>Yes. You can download and use RunDeck for free.</p>
+      </details>
+      <details>
+        <summary>Windows says “Windows protected your PC”. What do I do?</summary>
+        <p>This shows for new apps that Windows does not know yet. Click <b>More info</b>, then <b>Run anyway</b>.</p>
+      </details>
+      <details>
+        <summary>macOS says the app “cannot be opened”. What do I do?</summary>
+        <ol>
+          <li>Open the <span class="mono">.dmg</span> and drag RunDeck into <b>Applications</b>.</li>
+          <li>In Applications, right-click RunDeck and choose <b>Open</b>, then <b>Open</b> again.</li>
+          <li>If that does not work, go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>How do I run the Linux AppImage?</summary>
+        <p>Make it runnable once, then open it: <code>chmod +x RunDeck*.AppImage</code> and <code>./RunDeck*.AppImage</code>. Or install the <span class="mono">.deb</span> / <span class="mono">.rpm</span> file with your package manager.</p>
+      </details>
+      <details>
+        <summary>Do I need Go, Node.js or Python installed?</summary>
+        <p>Yes. RunDeck runs the tools you already use, it does not include them. On macOS and Linux it uses your login shell, so tools installed with nvm, pyenv or Homebrew are found even when you open RunDeck from the Dock.</p>
+      </details>
+      <details>
+        <summary>What happens to my projects when I close RunDeck?</summary>
+        <p>Closing RunDeck stops every project it started, so nothing keeps running in the background or holds your ports. Your project list is saved and is there next time.</p>
+      </details>
+      <details>
+        <summary>Can I run any command, not only the listed languages?</summary>
+        <p>Yes. Choose <b>Custom</b> and type any command. It runs inside the folder you picked.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">RunDeck</a>
+    <span>© 2026 <a class="owner" href="https://sharifulaman.pages.dev/" target="_blank" rel="noopener">Shariful Aman</a>. All rights reserved.</span>
+  </div>
+</footer>
+
+<script>
+// ---- Where the downloads come from ------------------------------------------
+// The page asks GitHub for the newest release of this repository and links its files.
+// If that fails (no release yet, private repo, offline), the buttons go to the releases page.
+const REPO = "sharifulaman/RunDeck";
+const RELEASES = `https://github.com/${REPO}/releases/latest`;
+
+const MATCH = {
+  "win-exe": (n) => /setup\.exe$/i.test(n) || /\.exe$/i.test(n),
+  "win-msi": (n) => /\.msi$/i.test(n),
+  "mac-dmg": (n) => /\.dmg$/i.test(n),
+  "linux-appimage": (n) => /\.AppImage$/i.test(n),
+  "linux-deb": (n) => /\.deb$/i.test(n),
+  "linux-rpm": (n) => /\.rpm$/i.test(n),
+};
+const RECOMMENDED = { windows: "win-exe", mac: "mac-dmg", linux: "linux-appimage" };
+const OS_NAME = { windows: "Windows", mac: "macOS", linux: "Linux" };
+
+function detectOS() {
+  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "").toLowerCase();
+  if (p.includes("win")) return "windows";
+  if (p.includes("mac")) return "mac";
+  if (p.includes("linux") && !/android/i.test(navigator.userAgent)) return "linux";
+  return null;
+}
+
+// Direct links to the v0.1.0 files. If a newer release exists, the fetch below replaces them.
+const BASE = `https://github.com/${REPO}/releases/download/v0.1.0/`;
+const links = {
+  "win-exe": BASE + "RunDeck_0.1.0_x64-setup.exe",
+  "win-msi": BASE + "RunDeck_0.1.0_x64_en-US.msi",
+  "mac-dmg": BASE + "RunDeck_0.1.0_universal.dmg",
+  "linux-appimage": BASE + "RunDeck_0.1.0_amd64.AppImage",
+  "linux-deb": BASE + "RunDeck_0.1.0_amd64.deb",
+  "linux-rpm": BASE + "RunDeck-0.1.0-1.x86_64.rpm",
+};
+function setLinks() {
+  document.querySelectorAll("[data-asset]").forEach((a) => {
+    a.href = links[a.dataset.asset] || RELEASES;
+  });
+  document.getElementById("all-releases").href = `https://github.com/${REPO}/releases`;
+  const os = detectOS();
+  const hero = document.getElementById("hero-dl");
+  if (os) {
+    document.querySelector(`.os[data-os="${os}"]`)?.classList.add("mine");
+    document.getElementById("hero-dl-text").textContent = `Download for ${OS_NAME[os]}`;
+    hero.href = links[RECOMMENDED[os]] || RELEASES;
+  }
+}
+setLinks();
+
+fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((rel) => {
+    for (const [key, test] of Object.entries(MATCH)) {
+      const asset = rel.assets.find((x) => test(x.name));
+      if (asset) links[key] = asset.browser_download_url;
+    }
+    const v = (rel.tag_name || "").replace(/^v/, "");
+    if (v) document.querySelectorAll(".ver-num").forEach((el) => (el.textContent = v));
+    setLinks();
+  })
+  .catch(() => {});
+
+// ---- Themes strip (same colors as the app) ---------------------------------
+const THEMES = [
+  ["RunDeck Dark", "dark", "#11161d", "#0d1117", "#00add8"],
+  ["Pure Black", "dark", "#050505", "#000000", "#00add8"],
+  ["Dracula", "dark", "#21222c", "#282a36", "#bd93f9"],
+  ["Nord", "dark", "#292e39", "#2e3440", "#88c0d0"],
+  ["Monokai", "dark", "#1e1f1c", "#272822", "#a6e22e"],
+  ["One Dark", "dark", "#21252b", "#282c34", "#61afef"],
+  ["Midnight Blue", "dark", "#16161e", "#1a1b26", "#7aa2f7"],
+  ["RunDeck Light", "light", "#eef1f4", "#f6f8fa", "#0086a8"],
+  ["One Light", "light", "#f0f0f1", "#fafafa", "#4078f2"],
+  ["Solarized Light", "light", "#f5efdc", "#fdf6e3", "#268bd2"],
+  ["Paper", "light", "#ebe6de", "#f4f1ec", "#c2410c"],
+];
+document.getElementById("themes-grid").innerHTML = THEMES.map(([name, mode, side, bg, acc]) => `
+  <div class="th">
+    <div class="sw" style="background:${bg}">
+      <i style="background:${side}"></i>
+      <i style="background:linear-gradient(180deg, ${acc} 0 22%, transparent 22%), ${side}"></i>
+    </div>
+    <div class="lbl">${name}<span>${mode}</span></div>
+  </div>`).join("");
+
+// ---- Terminal animation in the picture --------------------------------------
+const LINES = [
+  ['<span class="m">$</span> go run main.go', 500],
+  ['<span class="c">INFO</span>  loading config from .env', 350],
+  ['<span class="c">INFO</span>  connected to postgres <span class="m">localhost:5432</span>', 400],
+  ['<span class="g">✓</span> routes registered <span class="m">(42)</span>', 350],
+  ['<span class="g">✓</span> listening on <span class="c">http://localhost:8080</span>', 900],
+  ['<span class="m">GET</span>  /health            <span class="g">200</span>  <span class="m">0.4ms</span>', 600],
+  ['<span class="m">POST</span> /api/v1/orders     <span class="g">201</span>  <span class="m">12ms</span>', 700],
+  ['<span class="y">↻</span> handlers/orders.go changed, restarting…', 900],
+  ['<span class="g">✓</span> listening on <span class="c">http://localhost:8080</span>', 700],
+  ['<span class="m">GET</span>  /api/v1/orders/17  <span class="g">200</span>  <span class="m">3ms</span>', 0],
+];
+const out = document.getElementById("out");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (still) {
+  out.innerHTML = LINES.map((l) => l[0]).join("\n") + '\n<span class="cursor"></span>';
+} else {
+  let i = 0;
+  const shown = [];
+  const step = () => {
+    shown.push(LINES[i][0]);
+    out.innerHTML = shown.join("\n") + '\n<span class="cursor"></span>';
+    const wait = LINES[i][1];
+    i++;
+    if (i < LINES.length) setTimeout(step, wait);
+  };
+  setTimeout(step, 700);
+}
+let up = 12 * 60 + 41;
+const pad = (n) => String(n).padStart(2, "0");
+setInterval(() => {
+  up++;
+  document.getElementById("uptime").textContent = `${pad(Math.floor(up / 3600))}:${pad(Math.floor((up % 3600) / 60))}:${pad(up % 60)}`;
+  document.getElementById("cpu").textContent = (1.5 + Math.random() * 2.5).toFixed(1) + " %";
+}, 1000);
+
+// ---- Glow that follows the mouse on feature cards ---------------------------
+document.querySelectorAll(".feat").forEach((el) => el.addEventListener("pointermove", (e) => {
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--x", (e.clientX - r.left) + "px");
+  el.style.setProperty("--y", (e.clientY - r.top) + "px");
+}));
+
+// ---- Fade sections in on scroll ----------------------------------------------
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+}), { threshold: 0.12 });
+document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+</script>
+</body>
+</html>
