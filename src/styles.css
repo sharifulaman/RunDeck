@@ -74,11 +74,13 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid #4a5360; color: var(--muted); }
 .pill.on { border-color: var(--accent); color: #5cd6f2; }
 .path-line { font-size: 12.5px; }
-.head-actions { display: flex; gap: 10px; flex: none; }
+.head-actions { display: flex; gap: 10px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .fact { padding: 12px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .fact .mono { margin-top: 4px; font-size: 13px; }
-.foot { display: flex; gap: 18px; justify-content: flex-end; }
+.head-actions .foot-btn.top { height: 40px; }
+.head-actions .foot-btn.danger { border-color: var(--line2); }
+.head-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line2); }
 
 /* terminal */
 .terminal { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--deep); }
