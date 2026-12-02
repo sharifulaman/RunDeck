@@ -245,3 +245,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .host-test .btn { flex: none; min-width: 150px; justify-content: flex-start; }
 .key-actions { align-items: center; gap: 10px; margin-top: 4px; }
 .key-actions .btn { flex: 1 1 0; justify-content: center; padding: 0 12px; gap: 7px; white-space: nowrap; }
+
+/* see-through window */
+html[data-glass="blur"], html[data-glass="clear"] { background: transparent; }
+html[data-glass="blur"] .modal, html[data-glass="clear"] .modal, html[data-glass="blur"] .menu, html[data-glass="clear"] .menu { background: var(--card-solid); }

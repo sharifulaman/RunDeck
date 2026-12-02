@@ -52,6 +52,7 @@ function createEntry(id: string): Entry {
     cursorBlink: true,
     scrollback: 5000,
     allowProposedApi: true, // needed for search highlights
+    allowTransparency: true, // for the see-through window option
     theme: colors.theme,
   });
   const fit = new FitAddon();

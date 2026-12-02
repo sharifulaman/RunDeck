@@ -1,6 +1,8 @@
 // Color themes, accent and button colors. Everything is applied as CSS variables
 // on <html>, and the terminals get matching colors.
 
+import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window";
+
 export type Ansi = {
   black: string; red: string; green: string; yellow: string; blue: string; magenta: string; cyan: string; white: string;
   brightBlack: string; brightRed: string; brightGreen: string; brightYellow: string;
@@ -38,6 +40,16 @@ export const THEMES: Theme[] = [
     id: "rundeck-dark", name: "RunDeck Dark", mode: "dark",
     bg: "#0d1117", side: "#11161d", card: "#161b22", deep: "#0a0e13", line: "#2a313c", line2: "#3a424d",
     text: "#e6edf3", muted: "#9ba7b4", accent: "#00add8", green: "#3fb950", amber: "#f5a524", red: "#f07070",
+  },
+  {
+    id: "pure-black", name: "Pure Black", mode: "dark",
+    bg: "#000000", side: "#050505", card: "#0d0d0d", deep: "#000000", line: "#1f1f1f", line2: "#2e2e2e",
+    text: "#ededed", muted: "#9e9e9e", accent: "#00add8", green: "#3fb950", amber: "#f5a524", red: "#f07070",
+    ansi: {
+      black: "#000000", red: "#ff5f5f", green: "#5fd75f", yellow: "#ffd75f", blue: "#5fafff", magenta: "#d787ff", cyan: "#5fd7d7", white: "#d0d0d0",
+      brightBlack: "#6c6c6c", brightRed: "#ff8787", brightGreen: "#87ff87", brightYellow: "#ffff87",
+      brightBlue: "#87d7ff", brightMagenta: "#ffafff", brightCyan: "#87ffff", brightWhite: "#ffffff",
+    },
   },
   {
     id: "dracula", name: "Dracula", mode: "dark",
@@ -147,6 +159,10 @@ export type Appearance = {
   buttons: "filled" | "soft" | "outline";
   corners: "sharp" | "rounded" | "pill";
   fontSize: number;
+  /** see-through window: off, blurred backdrop, or plain see-through */
+  glass: "off" | "blur" | "clear";
+  /** how solid the window stays when see-through, 20..95 (%) */
+  opacity: number;
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -159,6 +175,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   buttons: "filled",
   corners: "rounded",
   fontSize: 13,
+  glass: "off",
+  opacity: 70,
 };
 
 const KEY = "rundeck-appearance";
@@ -181,6 +199,10 @@ function rgb(hex: string): [number, number, number] {
   if (h.length === 3) h = h.split("").map((c) => c + c).join("");
   const n = parseInt(h.slice(0, 6), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgba(c: string, a: number) {
+  const [r, g, b] = rgb(c);
+  return `rgba(${r}, ${g}, ${b}, ${Math.round(Math.min(1, Math.max(0, a)) * 100) / 100})`;
 }
 function hex([r, g, b]: number[]) {
   return "#" + [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
@@ -309,17 +331,32 @@ export function applyAppearance(a: Appearance) {
     v[`--${name}-ink`] = inkOn(c, [t.card, t.side, t.bg, soft], t.text);
   }
   v["--r-btn"] = a.corners === "sharp" ? "3px" : a.corners === "pill" ? "999px" : "8px";
+  v["--card-solid"] = t.card;
+
+  // see-through window: surfaces become translucent. The page background sets the
+  // overall strength; panels on top of it add only a little more.
+  const glass = a.glass !== "off";
+  if (glass) {
+    const o = Math.min(95, Math.max(20, a.opacity)) / 100;
+    v["--bg"] = rgba(t.bg, o);
+    v["--side"] = rgba(t.side, o * 0.55);
+    v["--card"] = rgba(t.card, 0.25 + o * 0.45);
+    v["--card2"] = rgba(mix(t.card, t.side, 0.5), 0.2 + o * 0.4);
+    v["--deep"] = rgba(t.deep, 0.2 + o * 0.5);
+  }
 
   const root = document.documentElement;
   for (const [k, val] of Object.entries(v)) root.style.setProperty(k, val);
   root.dataset.buttons = a.buttons;
   root.dataset.mode = t.mode;
+  root.dataset.glass = a.glass;
   root.style.colorScheme = t.mode;
 
   current = {
     fontSize: a.fontSize,
     theme: {
-      background: t.deep,
+      // see-through: let the terminal panel's own translucent background show
+      background: glass ? "rgba(0, 0, 0, 0)" : t.deep,
       foreground: t.text,
       cursor: accent,
       cursorAccent: t.deep,
@@ -340,4 +377,26 @@ export function applyAppearance(a: Appearance) {
     },
   };
   listeners.forEach((fn) => fn(current!));
+  applyWindowEffect(a.glass, dark);
+}
+
+let lastEffect = "";
+/** Blur behind the window: Acrylic on Windows, vibrancy on macOS. Linux has no blur. */
+function applyWindowEffect(glass: Appearance["glass"], dark: boolean) {
+  const key = `${glass}:${dark}`;
+  if (key === lastEffect) return;
+  lastEffect = key;
+  let win;
+  try {
+    win = getCurrentWindow();
+  } catch {
+    return; // not running inside Tauri (plain browser)
+  }
+  const done = glass === "blur"
+    ? win.setEffects({
+        effects: [Effect.Acrylic, dark ? Effect.HudWindow : Effect.Sidebar],
+        state: EffectState.FollowsWindowActiveState,
+      })
+    : win.clearEffects();
+  done.catch(() => {});
 }

@@ -132,6 +132,45 @@ export function AppearanceModal({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="field">
+          <span className="label">Transparent window</span>
+          <div className="seg" role="radiogroup" aria-label="Transparent window">
+            {(
+              [
+                ["off", "Off"],
+                ["blur", "Frosted glass"],
+                ["clear", "Clear"],
+              ] as const
+            ).map(([g, label]) => (
+              <button key={g} type="button" role="radio" aria-checked={a.glass === g} className={a.glass === g ? "on" : ""} onClick={() => set("glass", g)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {a.glass !== "off" && (
+            <>
+              <div className="range">
+                <input
+                  type="range"
+                  min={20}
+                  max={95}
+                  step={5}
+                  value={a.opacity}
+                  onChange={(e) => set("opacity", Number(e.target.value))}
+                  aria-label="Window opacity"
+                />
+                <span className="mono">{a.opacity}%</span>
+              </div>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {a.glass === "blur"
+                  ? "Blurs what is behind the window (Windows 10/11 and macOS). On Linux it shows as Clear."
+                  : "See straight through to the desktop and other windows."}
+                {" "}Lower the slider for more see-through.
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="field">
           <span className="label">Accent color (selection, links, highlights)</span>
           <ColorPick label="accent color" value={a.accent} fallback={theme.accent} onChange={(c) => set("accent", c)} />
         </div>

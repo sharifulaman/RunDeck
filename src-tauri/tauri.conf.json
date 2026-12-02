@@ -17,9 +17,11 @@
         "width": 1180,
         "height": 720,
         "minWidth": 900,
-        "minHeight": 560
+        "minHeight": 560,
+        "transparent": true
       }
     ],
+    "macOSPrivateApi": true,
     "security": { "csp": null }
   },
   "bundle": {
