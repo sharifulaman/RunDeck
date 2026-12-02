@@ -16,5 +16,6 @@ export const PRESETS: { label: string; cmd: string }[] = [
   { label: "Java", cmd: "./mvnw spring-boot:run" },
   { label: "PHP", cmd: "php artisan serve" },
   { label: "Rust", cmd: "cargo run" },
+  { label: "Docker", cmd: "docker compose up" },
   { label: "Custom", cmd: "" },
 ];

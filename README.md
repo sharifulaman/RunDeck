@@ -2,7 +2,7 @@
 
 Add a backend project once (folder + command). Press **Run** and it starts inside that folder, like
 `cd backend && go run main.go`. Press **Show terminal** to watch and type into the live output.
-Works for any language: Go, Node.js, Python, Java, PHP, Rust, or any command you type.
+Works for any language: Go, Node.js, Python, Java, PHP, Rust, Docker Compose, or any command you type.
 
 Built with Tauri v2: a Rust core (runs your commands in a real pseudo-terminal) and a React screen.
 Runs on Windows, macOS and Linux.
@@ -19,6 +19,8 @@ Runs on Windows, macOS and Linux.
 
 ```bash
 npm install
+npm run tauri dev
+source ~/.cargo/env
 npm run tauri dev
 ```
 
@@ -43,6 +45,8 @@ installer for. The workflow in `.github/workflows/build.yml` does all three for 
 
 - **Stop** ends the whole process group (Windows: `taskkill /T`), so the program that `go run`
   started does not keep the port busy.
+- **Docker:** for a `docker compose ... up` command, Stop also runs `docker compose ... stop` in the
+  folder, so containers are not left running after the CLI is closed.
 - On macOS and Linux the command runs in your login shell, so tools from nvm, pyenv, Homebrew and so
   on are found even when the app is opened from the Dock.
 - Closing RunDeck stops every project it started.
