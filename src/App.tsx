@@ -16,6 +16,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Detail } from "./components/Detail";
 import { AddModal } from "./components/AddModal";
 import { AppearanceModal } from "./components/AppearanceModal";
+import { GitModal } from "./components/GitModal";
 import { applyAppearance, loadAppearance } from "./theme";
 
 const POLL_MS = 2000;
@@ -63,6 +64,7 @@ export default function App() {
   const [tab, setTab] = useState<Record<string, number | undefined>>({});
   const [modal, setModal] = useState<{ project?: Project } | null>(null);
   const [appearance, setAppearance] = useState(false);
+  const [git, setGit] = useState(false);
 
   // "Same as Mac": follow the system when it switches between light and dark
   useEffect(() => {
@@ -311,6 +313,7 @@ export default function App() {
         onImport={importList}
         onExport={exportList}
         onAppearance={() => setAppearance(true)}
+        onGit={() => setGit(true)}
       />
       {current ? (
         <Detail
@@ -333,11 +336,13 @@ export default function App() {
           <div className="row">
             <button type="button" className="btn big go" onClick={() => setModal({})}>Add your first project</button>
             <button type="button" className="btn big" onClick={importList}>Import a list…</button>
+            <button type="button" className="btn big" onClick={() => setGit(true)}>Set up Git &amp; SSH…</button>
           </div>
         </main>
       )}
       {modal && <AddModal project={modal.project} onCancel={() => setModal(null)} onSave={save} />}
       {appearance && <AppearanceModal onClose={() => setAppearance(false)} />}
+      {git && <GitModal onClose={() => setGit(false)} />}
     </div>
   );
 }

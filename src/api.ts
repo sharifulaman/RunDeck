@@ -1,6 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Detected, Project, Usage } from "./types";
 
+export type SshKey = { path: string; public: string };
+export type GitSetup = { git: boolean; name: string; email: string; key: SshKey | null };
+export type GitHost = "github" | "gitlab" | "bitbucket";
+export type HostTest = { ok: boolean; message: string };
+
 export const api = {
   listProjects: () => invoke<Project[]>("list_projects"),
   saveProject: (project: Project) => invoke<Project>("save_project", { project }),
@@ -21,4 +26,9 @@ export const api = {
   exportProjects: (path: string) => invoke<void>("export_projects", { path }),
   importProjects: (path: string) => invoke<number>("import_projects", { path }),
   saveText: (path: string, text: string) => invoke<void>("save_text", { path, text }),
+  gitSetupInfo: () => invoke<GitSetup>("git_setup_info"),
+  gitSetIdentity: (name: string, email: string) => invoke<void>("git_set_identity", { name, email }),
+  sshGenerateKey: (email: string) => invoke<SshKey>("ssh_generate_key", { email }),
+  sshTestHost: (hostId: GitHost) => invoke<HostTest>("ssh_test_host", { hostId }),
+  openSshKeysPage: (hostId: GitHost) => invoke<void>("open_ssh_keys_page", { hostId }),
 };

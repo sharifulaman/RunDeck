@@ -13,6 +13,7 @@ type Props = {
   onImport: () => void;
   onExport: () => void;
   onAppearance: () => void;
+  onGit: () => void;
 };
 
 const Play = () => (
@@ -49,7 +50,7 @@ export function errorCount(p: Project, live: Live) {
   return n;
 }
 
-function Menu({ onImport, onExport, onAppearance }: { onImport: () => void; onExport: () => void; onAppearance: () => void }) {
+function Menu({ onImport, onExport, onAppearance, onGit }: { onImport: () => void; onExport: () => void; onAppearance: () => void; onGit: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,13 +77,14 @@ function Menu({ onImport, onExport, onAppearance }: { onImport: () => void; onEx
           <button type="button" role="menuitem" onClick={pick(onImport)}>Import projects…</button>
           <button type="button" role="menuitem" onClick={pick(onExport)}>Export projects…</button>
           <button type="button" role="menuitem" onClick={pick(onAppearance)}>Appearance…</button>
+          <button type="button" role="menuitem" onClick={pick(onGit)}>Git &amp; SSH setup…</button>
         </div>
       )}
     </div>
   );
 }
 
-export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport, onAppearance }: Props) {
+export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport, onAppearance, onGit }: Props) {
   return (
     <aside className="sidebar">
       <div className="side-head">
@@ -96,7 +98,7 @@ export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal,
               <circle cx="16.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" />
             </svg>
           </button>
-          <Menu onImport={onImport} onExport={onExport} onAppearance={onAppearance} />
+          <Menu onImport={onImport} onExport={onExport} onAppearance={onAppearance} onGit={onGit} />
           <button type="button" className="btn outline" onClick={onAdd}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />

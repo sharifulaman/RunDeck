@@ -1,4 +1,5 @@
 mod detect;
+mod git;
 mod runner;
 mod store;
 mod watcher;
@@ -309,16 +310,25 @@ async fn port_status(ports: Vec<u16>) -> Vec<u16> {
 /// Opens http://localhost:<port> in the default browser.
 #[tauri::command]
 fn open_port(port: u16) -> Result<(), String> {
-    let url = format!("http://localhost:{port}");
+    open_url(&format!("http://localhost:{port}"))
+}
+
+/// Opens the "add an SSH key" page of GitHub, GitLab or Bitbucket.
+#[tauri::command]
+fn open_ssh_keys_page(host_id: String) -> Result<(), String> {
+    open_url(git::keys_page(&host_id)?)
+}
+
+fn open_url(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    let r = std::process::Command::new("open").arg(&url).status();
+    let r = std::process::Command::new("open").arg(url).status();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let r = std::process::Command::new("xdg-open").arg(&url).status();
+    let r = std::process::Command::new("xdg-open").arg(url).status();
     #[cfg(windows)]
     let r = {
         use std::os::windows::process::CommandExt;
         std::process::Command::new("cmd")
-            .args(["/C", "start", "", &url])
+            .args(["/C", "start", "", url])
             .creation_flags(0x0800_0000)
             .status()
     };
@@ -554,7 +564,12 @@ pub fn run() {
             detect_project,
             export_projects,
             import_projects,
-            save_text
+            save_text,
+            open_ssh_keys_page,
+            git::git_setup_info,
+            git::git_set_identity,
+            git::ssh_generate_key,
+            git::ssh_test_host
         ])
         .build(tauri::generate_context!())
         .expect("error while building RunDeck")
