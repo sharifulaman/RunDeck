@@ -1,29 +1,67 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, message, open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
-import { disposeTerm, getTerm, writeBase64, writeNotice } from "./terminals";
-import type { ExitPayload, OutputPayload, Project } from "./types";
+import { disposeTerm, getTerm, resetTerm, setErrorListener, writeBase64, writeNotice } from "./terminals";
+import {
+  taskRunId,
+  type ExitPayload,
+  type OutputPayload,
+  type Project,
+  type ReloadPayload,
+  type RestartPayload,
+  type Usage,
+} from "./types";
 import { Sidebar } from "./components/Sidebar";
 import { Detail } from "./components/Detail";
 import { AddModal } from "./components/AddModal";
+
+const POLL_MS = 2000;
+
+/** Projects being restarted after a code change (their stop is expected, not news). */
+const reloadingNow = new Set<string>();
+
+/** Live state of every project, passed to the sidebar and detail views. */
+export type Live = {
+  running: Set<string>;
+  restarting: Set<string>;
+  crashed: Record<string, number | null>;
+  started: Record<string, number>;
+  errors: Record<string, number>;
+  openPorts: Set<number>;
+  usage: Record<string, Usage>;
+};
+
+function without<T>(rec: Record<string, T>, key: string) {
+  if (!(key in rec)) return rec;
+  const { [key]: _drop, ...rest } = rec;
+  return rest;
+}
+
+function setHas(set: Set<string>, id: string, on: boolean) {
+  if (set.has(id) === on) return set;
+  const next = new Set(set);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+}
 
 export default function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selId, setSelId] = useState<string | null>(null);
   const [running, setRunning] = useState<Set<string>>(new Set());
+  const [restarting, setRestarting] = useState<Set<string>>(new Set());
+  const [crashed, setCrashed] = useState<Record<string, number | null>>({});
   const [started, setStarted] = useState<Record<string, number>>({});
+  const [errors, setErrors] = useState<Record<string, number>>({});
+  const [openPorts, setOpenPorts] = useState<Set<number>>(new Set());
+  const [usage, setUsage] = useState<Record<string, Usage>>({});
   const [showTerm, setShowTerm] = useState(true);
+  /** which terminal tab each project shows: undefined = main command, n = extra command n */
+  const [tab, setTab] = useState<Record<string, number | undefined>>({});
   const [modal, setModal] = useState<{ project?: Project } | null>(null);
 
-  const setRun = useCallback((id: string, on: boolean) => {
-    setRunning((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }, []);
+  const setRun = useCallback((id: string, on: boolean) => setRunning((s) => setHas(s, id, on)), []);
 
   // load saved projects, and listen for output + exit events from Rust
   useEffect(() => {
@@ -32,6 +70,8 @@ export default function App() {
       setSelId((cur) => cur ?? list[0]?.id ?? null);
     });
     api.runningIds().then((ids) => setRunning(new Set(ids)));
+    api.restartingIds().then((ids) => setRestarting(new Set(ids)));
+    setErrorListener((id, n) => setErrors((e) => ({ ...e, [id]: (e[id] ?? 0) + n })));
 
     let cancelled = false;
     const unlisten: Array<() => void> = [];
@@ -40,13 +80,57 @@ export default function App() {
     keep(listen<OutputPayload>("pty-output", (e) => writeBase64(e.payload.id, e.payload.data)));
     keep(
       listen<ExitPayload>("project-exit", (e) => {
-        const { id, code } = e.payload;
+        const { id, code, by_user, restarting: again } = e.payload;
         setRun(id, false);
-        setStarted((s) => {
-          const { [id]: _drop, ...rest } = s;
-          return rest;
-        });
-        writeNotice(id, code === 0 ? "[process finished]" : `[process stopped, exit code ${code ?? "unknown"}]`);
+        setStarted((s) => without(s, id));
+        setUsage((u) => without(u, id));
+        if (reloadingNow.has(id)) return;
+        if (again) {
+          setRestarting((s) => setHas(s, id, true));
+          writeNotice(id, `[crashed, exit code ${code ?? "unknown"} · restarting in 2 seconds — press Stop to cancel]`, "amber");
+        } else if (by_user) {
+          writeNotice(id, "[stopped]");
+        } else if (code === 0) {
+          writeNotice(id, "[process finished]");
+        } else {
+          writeNotice(id, `[process ended with exit code ${code ?? "unknown"}]`, "red");
+          if (!id.includes("::")) setCrashed((c) => ({ ...c, [id]: code }));
+        }
+      }),
+    );
+    keep(
+      listen<ReloadPayload>("project-reloading", (e) => {
+        const { id, files } = e.payload;
+        reloadingNow.add(id);
+        setRestarting((s) => setHas(s, id, true));
+        setCrashed((c) => without(c, id));
+        setErrors((er) => without(er, id));
+        const shown = files.slice(0, 3).join(", ") + (files.length > 3 ? ` and ${files.length - 3} more` : "");
+        writeNotice(id, `↻ ${shown} changed — restarting…`, "amber");
+      }),
+    );
+    keep(
+      listen<RestartPayload>("project-note", (e) => {
+        if (e.payload.error) writeNotice(e.payload.id, `Auto-reload is off for this run: ${e.payload.error}`, "amber");
+      }),
+    );
+    keep(
+      listen<RestartPayload>("project-restarted", (e) => {
+        const { id, error } = e.payload;
+        const wasReload = reloadingNow.delete(id);
+        setRestarting((s) => setHas(s, id, false));
+        if (error === "Stopped.") {
+          writeNotice(id, "[stopped]");
+          return;
+        }
+        if (error) {
+          writeNotice(id, error, "red");
+          setCrashed((c) => ({ ...c, [id]: null }));
+          return;
+        }
+        setRun(id, true);
+        setStarted((s) => ({ ...s, [id]: Date.now() }));
+        writeNotice(id, wasReload ? "▶ Restarted with the new code" : "▶ Restarted");
       }),
     );
     return () => {
@@ -55,33 +139,85 @@ export default function App() {
     };
   }, [setRun]);
 
-  const toggle = async (p: Project) => {
-    if (running.has(p.id)) {
+  // ports and CPU / memory, every couple of seconds
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const ports = [...new Set(projectsRef.current.map((p) => p.port).filter((p): p is number => !!p))];
+      const [open, use] = await Promise.all([
+        ports.length ? api.portStatus(ports).catch(() => []) : Promise.resolve([]),
+        runningRef.current.size ? api.stats().catch(() => ({})) : Promise.resolve({}),
+      ]);
+      if (stop) return;
+      setOpenPorts((prev) => {
+        const next = new Set(open);
+        return next.size === prev.size && [...next].every((p) => prev.has(p)) ? prev : next;
+      });
+      setUsage(use);
+    };
+    tick();
+    const t = setInterval(tick, POLL_MS);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, []);
+
+  /** Start the main command (task undefined) or extra command `task`. */
+  const startRun = async (p: Project, task?: number) => {
+    const runId = task === undefined ? p.id : taskRunId(p.id, task);
+    const label = task === undefined ? p.cmd : p.tasks[task].cmd;
+
+    if (task === undefined && p.port) {
+      const busy = (await api.portStatus([p.port]).catch(() => [])).length > 0;
+      if (busy) {
+        const go = await ask(
+          `Port ${p.port} is already in use, probably by another copy of "${p.name}" or another program. ` +
+            `Starting now will likely fail with "address already in use".\n\nStart anyway?`,
+          { title: "Port in use", kind: "warning", okLabel: "Start anyway", cancelLabel: "Cancel" },
+        );
+        if (!go) return;
+      }
+    }
+
+    resetTerm(runId);
+    const t = getTerm(runId);
+    writeNotice(runId, `▶ Starting "${task === undefined ? p.name : p.tasks[task].name}"  (${label})`);
+    setSelId(p.id);
+    setShowTerm(true);
+    setTab((s) => ({ ...s, [p.id]: task }));
+    setErrors((e) => without(e, runId));
+    if (task === undefined) setCrashed((c) => without(c, p.id));
+    setRun(runId, true); // optimistic; the exit event (or an error below) corrects it
+    setStarted((s) => ({ ...s, [runId]: Date.now() }));
+    try {
+      await api.startProject(p.id, t.term.cols || 100, t.term.rows || 30, task);
+    } catch (err) {
+      setRun(runId, false);
+      setStarted((s) => without(s, runId));
+      writeNotice(runId, String(err), "red");
+    }
+  };
+
+  const toggleRun = async (p: Project, task?: number) => {
+    const runId = task === undefined ? p.id : taskRunId(p.id, task);
+    if (running.has(runId) || restarting.has(runId)) {
       try {
-        await api.stopProject(p.id);
+        await api.stopProject(runId);
+        if (restarting.has(runId)) {
+          setRestarting((s) => setHas(s, runId, false));
+          writeNotice(runId, "[restart cancelled]");
+        }
       } catch (err) {
-        writeNotice(p.id, String(err), "red");
+        writeNotice(runId, String(err), "red");
       }
       return;
     }
-    const t = getTerm(p.id);
-    t.term.reset();
-    writeNotice(p.id, `▶ Starting "${p.name}"  (${p.cmd})`);
-    setSelId(p.id);
-    setShowTerm(true);
-    setRun(p.id, true); // optimistic; the exit event (or an error below) corrects it
-    setStarted((s) => ({ ...s, [p.id]: Date.now() }));
-    try {
-      await api.startProject(p.id, t.term.cols || 100, t.term.rows || 30);
-    } catch (err) {
-      setRun(p.id, false);
-      setStarted((s) => {
-        const { [p.id]: _drop, ...rest } = s;
-        return rest;
-      });
-      writeNotice(p.id, String(err), "red");
-      setShowTerm(true);
-    }
+    await startRun(p, task);
   };
 
   const save = async (p: Project) => {
@@ -98,8 +234,10 @@ export default function App() {
     });
     if (!yes) return;
     await api.removeProject(p.id);
-    disposeTerm(p.id);
-    setRun(p.id, false);
+    for (const id of [p.id, ...p.tasks.map((_, i) => taskRunId(p.id, i))]) {
+      disposeTerm(id);
+      setRun(id, false);
+    }
     setProjects((list) => {
       const next = list.filter((x) => x.id !== p.id);
       setSelId((cur) => (cur === p.id ? next[0]?.id ?? null : cur));
@@ -107,6 +245,38 @@ export default function App() {
     });
   };
 
+  const exportList = async () => {
+    const path = await saveDialog({
+      defaultPath: "rundeck-projects.json",
+      filters: [{ name: "RunDeck projects", extensions: ["json"] }],
+    });
+    if (!path) return;
+    try {
+      await api.exportProjects(path);
+      await message(`Saved ${projects.length} project${projects.length === 1 ? "" : "s"}.`, { title: "Export" });
+    } catch (err) {
+      await message(String(err), { title: "Export failed", kind: "error" });
+    }
+  };
+
+  const importList = async () => {
+    const path = await open({ multiple: false, filters: [{ name: "RunDeck projects", extensions: ["json"] }] });
+    if (typeof path !== "string") return;
+    try {
+      const added = await api.importProjects(path);
+      const list = await api.listProjects();
+      setProjects(list);
+      setSelId((cur) => cur ?? list[0]?.id ?? null);
+      await message(
+        added ? `Added ${added} project${added === 1 ? "" : "s"}.` : "Nothing new: every project in that file is already in your list.",
+        { title: "Import" },
+      );
+    } catch (err) {
+      await message(String(err), { title: "Import failed", kind: "error" });
+    }
+  };
+
+  const live: Live = { running, restarting, crashed, started, errors, openPorts, usage };
   const current = projects.find((p) => p.id === selId) ?? null;
 
   return (
@@ -114,32 +284,40 @@ export default function App() {
       <Sidebar
         projects={projects}
         selId={selId}
-        running={running}
+        live={live}
         onSelect={setSelId}
-        onToggle={toggle}
+        onToggle={(p) => toggleRun(p)}
         onTerminal={(id) => {
           setSelId(id);
           setShowTerm(true);
+          setTab((s) => ({ ...s, [id]: undefined }));
         }}
         onAdd={() => setModal({})}
+        onImport={importList}
+        onExport={exportList}
       />
       {current ? (
         <Detail
           key={current.id}
           project={current}
-          running={running.has(current.id)}
-          since={started[current.id]}
+          live={live}
           showTerm={showTerm}
-          onToggle={() => toggle(current)}
+          tab={tab[current.id]}
+          onTab={(t) => setTab((s) => ({ ...s, [current.id]: t }))}
+          onToggle={(task) => toggleRun(current, task)}
           onToggleTerm={() => setShowTerm((v) => !v)}
           onEdit={() => setModal({ project: current })}
           onDelete={() => remove(current)}
+          onSeenErrors={(runId) => setErrors((e) => without(e, runId))}
         />
       ) : (
         <main className="detail empty">
           <h1>Welcome to RunDeck</h1>
           <p className="muted">Add a project once, then run it with one click, whatever language it is written in.</p>
-          <button type="button" className="btn big go" onClick={() => setModal({})}>Add your first project</button>
+          <div className="row">
+            <button type="button" className="btn big go" onClick={() => setModal({})}>Add your first project</button>
+            <button type="button" className="btn big" onClick={importList}>Import a list…</button>
+          </div>
         </main>
       )}
       {modal && <AddModal project={modal.project} onCancel={() => setModal(null)} onSave={save} />}

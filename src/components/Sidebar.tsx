@@ -1,13 +1,17 @@
-import type { Project } from "../types";
+import { useEffect, useRef, useState } from "react";
+import type { Live } from "../App";
+import { projectOf, type Project } from "../types";
 
 type Props = {
   projects: Project[];
   selId: string | null;
-  running: Set<string>;
+  live: Live;
   onSelect: (id: string) => void;
   onToggle: (p: Project) => void;
   onTerminal: (id: string) => void;
   onAdd: () => void;
+  onImport: () => void;
+  onExport: () => void;
 };
 
 const Play = () => (
@@ -26,17 +30,70 @@ export const TermIcon = () => (
   </svg>
 );
 
-export function Sidebar({ projects, selId, running, onSelect, onToggle, onTerminal, onAdd }: Props) {
+/** The words and dot style for a project's main command. */
+export function statusOf(p: Project, live: Live): { text: string; cls: "" | "on" | "warn" | "bad" } {
+  if (live.running.has(p.id)) return { text: "Running", cls: "on" };
+  if (live.restarting.has(p.id)) return { text: "Restarting…", cls: "warn" };
+  if (p.id in live.crashed) {
+    const code = live.crashed[p.id];
+    return { text: code == null ? "Crashed" : `Crashed (${code})`, cls: "bad" };
+  }
+  return { text: "Stopped", cls: "" };
+}
+
+/** Error lines seen in all of a project's terminals. */
+export function errorCount(p: Project, live: Live) {
+  let n = 0;
+  for (const [id, c] of Object.entries(live.errors)) if (projectOf(id) === p.id) n += c;
+  return n;
+}
+
+function Menu({ onImport, onExport }: { onImport: () => void; onExport: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button type="button" className="btn icon" aria-label="More" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <button type="button" role="menuitem" onClick={pick(onImport)}>Import projects…</button>
+          <button type="button" role="menuitem" onClick={pick(onExport)}>Export projects…</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport }: Props) {
   return (
     <aside className="sidebar">
       <div className="side-head">
         <span className="eyebrow">Projects · {projects.length}</span>
-        <button type="button" className="btn outline" onClick={onAdd}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Add project
-        </button>
+        <div className="row tight">
+          <Menu onImport={onImport} onExport={onExport} />
+          <button type="button" className="btn outline" onClick={onAdd}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add project
+          </button>
+        </div>
       </div>
 
       <div className="list">
@@ -44,7 +101,10 @@ export function Sidebar({ projects, selId, running, onSelect, onToggle, onTermin
           <p className="muted empty-note">No projects yet. Add a folder and a command to get started.</p>
         )}
         {projects.map((p) => {
-          const on = running.has(p.id);
+          const on = live.running.has(p.id);
+          const busy = on || live.restarting.has(p.id);
+          const st = statusOf(p, live);
+          const errs = errorCount(p, live);
           return (
             <div key={p.id} className={"card" + (p.id === selId ? " selected" : "")}>
               <button type="button" className="card-main" onClick={() => onSelect(p.id)}>
@@ -52,19 +112,31 @@ export function Sidebar({ projects, selId, running, onSelect, onToggle, onTermin
                   <span className="card-name">
                     <b>{p.name}</b>
                     {p.lang && <span className="badge">{p.lang}</span>}
+                    {errs > 0 && (
+                      <span className="badge err" title={`${errs} error line${errs === 1 ? "" : "s"} in the output`}>
+                        ⚠ {errs > 99 ? "99+" : errs}
+                      </span>
+                    )}
                   </span>
-                  <span className="status">
-                    <span className={"dot" + (on ? " on" : "")} />
-                    {on ? "Running" : "Stopped"}
+                  <span className={"status " + st.cls}>
+                    <span className={"dot " + st.cls} />
+                    {st.text}
                   </span>
                 </span>
-                <span className="path mono">{p.dir}</span>
+                <span className="path-row">
+                  <span className="path mono">{p.dir}</span>
+                  {p.port && (
+                    <span className={"port mono" + (live.openPorts.has(p.port) ? " up" : "")} title={live.openPorts.has(p.port) ? "Listening" : "Nothing listening"}>
+                      :{p.port}
+                    </span>
+                  )}
+                </span>
               </button>
               <div className="card-actions">
                 <code className="cmd">{p.cmd}</code>
-                <button type="button" className={"btn run " + (on ? "stop" : "go")} onClick={() => onToggle(p)}>
-                  {on ? <Stop /> : <Play />}
-                  {on ? "Stop" : "Run"}
+                <button type="button" className={"btn run " + (busy ? "stop" : "go")} onClick={() => onToggle(p)}>
+                  {busy ? <Stop /> : <Play />}
+                  {busy ? "Stop" : "Run"}
                 </button>
                 <button type="button" className="btn icon" aria-label={`Show terminal for ${p.name}`} onClick={() => onTerminal(p.id)}>
                   <TermIcon />
