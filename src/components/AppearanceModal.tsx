@@ -231,7 +231,6 @@ export function AppearanceModal({ onClose }: { onClose: () => void }) {
 
         <div className="actions">
           <button type="button" className="btn" onClick={() => setA({ ...DEFAULT_APPEARANCE })}>Reset to default</button>
-          <button type="button" className="btn primary" onClick={onClose}>Done</button>
         </div>
       </div>
     </div>

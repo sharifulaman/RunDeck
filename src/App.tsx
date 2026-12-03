@@ -185,11 +185,11 @@ export default function App() {
   }, []);
 
   /** Start the main command (task undefined) or extra command `task`. */
-  const startRun = async (p: Project, task?: number) => {
+  const startRun = async (p: Project, task?: number, skipPortCheck = false) => {
     const runId = task === undefined ? p.id : taskRunId(p.id, task);
     const label = task === undefined ? p.cmd : p.tasks[task].cmd;
 
-    if (task === undefined && p.port) {
+    if (task === undefined && p.port && !skipPortCheck) {
       const busy = (await api.portStatus([p.port]).catch(() => [])).length > 0;
       if (busy) {
         const go = await ask(
@@ -235,6 +235,27 @@ export default function App() {
       return;
     }
     await startRun(p, task);
+  };
+
+  /** Stop the running project, wait until it has really ended, then start it again. */
+  const restartRun = async (p: Project) => {
+    try {
+      await api.stopProject(p.id);
+    } catch (err) {
+      writeNotice(p.id, String(err), "red");
+      return;
+    }
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      if (!(await api.runningIds()).includes(p.id)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    if ((await api.runningIds()).includes(p.id)) {
+      writeNotice(p.id, "It did not stop in time, so it was not restarted.", "red");
+      return;
+    }
+    // the port was in use by this very project a moment ago, so skip the "port in use" question
+    await startRun(p, undefined, true);
   };
 
   const save = async (p: Project) => {
@@ -304,6 +325,7 @@ export default function App() {
         live={live}
         onSelect={setSelId}
         onToggle={(p) => toggleRun(p)}
+        onRestart={(p) => restartRun(p)}
         onTerminal={(id) => {
           setSelId(id);
           setShowTerm(true);

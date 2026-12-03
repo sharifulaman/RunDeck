@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Live } from "../App";
-import { hasTerm } from "../terminals";
+import { disposeTerm, hasTerm } from "../terminals";
 import { taskRunId, type Project } from "../types";
 import { TerminalPane } from "./TerminalPane";
 import { statusOf, TermIcon } from "./Sidebar";
@@ -69,6 +69,25 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
       .map((t, i) => ({ key: i as number | undefined, label: t.name, runId: taskRunId(p.id, i) }))
       .filter((t) => live.running.has(t.runId) || hasTerm(t.runId) || t.key === safeTab),
   ];
+  const [, redraw] = useState(0);
+  /** Close an extra command's tab: stop it if it runs, drop its terminal, go back to Main. */
+  const closeTab = async (runId: string, key: number) => {
+    try {
+      if (live.running.has(runId)) {
+        await api.stopProject(runId);
+        const end = Date.now() + 10_000;
+        while (Date.now() < end && (await api.runningIds()).includes(runId)) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        await new Promise((r) => setTimeout(r, 300)); // let its last exit message arrive first
+      }
+    } catch {
+      /* closing the tab still works if the stop failed */
+    }
+    disposeTerm(runId);
+    if (safeTab === key) onTab(undefined);
+    redraw((n) => n + 1);
+  };
   const active = tabs.find((t) => t.key === safeTab) ?? tabs[0];
 
   return (
@@ -88,9 +107,14 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
           <span className="mono muted path-line">{p.dir}</span>
         </div>
         <div className="head-actions">
-          <button type="button" className={"btn big " + (busy ? "stop" : "go")} onClick={() => onToggle()}>
-            {busy ? "Stop" : "Run"}
-          </button>
+          {busy && (
+            <button type="button" className="btn big stop" onClick={() => onToggle()}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="5" y="5" width="14" height="14" rx="2" />
+              </svg>
+              Stop
+            </button>
+          )}
           <button type="button" className="btn big" onClick={onToggleTerm}>
             <TermIcon />
             {showTerm ? "Hide terminal" : "Show terminal"}
@@ -180,18 +204,33 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
             tabs.length > 1 ? (
               <div className="term-tabs" role="tablist">
                 {tabs.map((t) => (
-                  <button
+                  <div
                     key={t.runId}
-                    type="button"
                     role="tab"
+                    tabIndex={0}
                     aria-selected={t.runId === active.runId}
                     className={"term-tab" + (t.runId === active.runId ? " on" : "")}
                     onClick={() => onTab(t.key)}
+                    onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && onTab(t.key)}
                   >
                     {live.running.has(t.runId) && <span className="dot on" />}
                     {t.label}
                     {(live.errors[t.runId] ?? 0) > 0 && <span className="badge err">{live.errors[t.runId]}</span>}
-                  </button>
+                    {t.key !== undefined && (
+                      <button
+                        type="button"
+                        className="tab-x"
+                        aria-label={`Close ${t.label} tab`}
+                        title="Close tab (stops it if it is running)"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          closeTab(t.runId, t.key!);
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             ) : null

@@ -8,6 +8,7 @@ type Props = {
   live: Live;
   onSelect: (id: string) => void;
   onToggle: (p: Project) => void;
+  onRestart: (p: Project) => void;
   onTerminal: (id: string) => void;
   onAdd: () => void;
   onImport: () => void;
@@ -24,6 +25,12 @@ const Play = () => (
 const Stop = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <rect x="5" y="5" width="14" height="14" rx="2" />
+  </svg>
+);
+const Restart = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+    <path d="M21 3v5h-5" />
   </svg>
 );
 export const TermIcon = () => (
@@ -50,7 +57,7 @@ export function errorCount(p: Project, live: Live) {
   return n;
 }
 
-function Menu({ onImport, onExport, onAppearance, onGit }: { onImport: () => void; onExport: () => void; onAppearance: () => void; onGit: () => void }) {
+function Menu({ onImport, onExport, onGit }: { onImport: () => void; onExport: () => void; onGit: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,7 +83,6 @@ function Menu({ onImport, onExport, onAppearance, onGit }: { onImport: () => voi
         <div className="menu" role="menu">
           <button type="button" role="menuitem" onClick={pick(onImport)}>Import projects…</button>
           <button type="button" role="menuitem" onClick={pick(onExport)}>Export projects…</button>
-          <button type="button" role="menuitem" onClick={pick(onAppearance)}>Appearance…</button>
           <button type="button" role="menuitem" onClick={pick(onGit)}>Git &amp; SSH setup…</button>
         </div>
       )}
@@ -84,7 +90,7 @@ function Menu({ onImport, onExport, onAppearance, onGit }: { onImport: () => voi
   );
 }
 
-export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal, onAdd, onImport, onExport, onAppearance, onGit }: Props) {
+export function Sidebar({ projects, selId, live, onSelect, onToggle, onRestart, onTerminal, onAdd, onImport, onExport, onAppearance, onGit }: Props) {
   return (
     <aside className="sidebar">
       <div className="side-head">
@@ -98,7 +104,7 @@ export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal,
               <circle cx="16.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" />
             </svg>
           </button>
-          <Menu onImport={onImport} onExport={onExport} onAppearance={onAppearance} onGit={onGit} />
+          <Menu onImport={onImport} onExport={onExport} onGit={onGit} />
           <button type="button" className="btn outline" onClick={onAdd}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
@@ -146,10 +152,18 @@ export function Sidebar({ projects, selId, live, onSelect, onToggle, onTerminal,
               </button>
               <div className="card-actions">
                 <code className="cmd">{p.cmd}</code>
-                <button type="button" className={"btn run " + (busy ? "stop" : "go")} onClick={() => onToggle(p)}>
-                  {busy ? <Stop /> : <Play />}
-                  {busy ? "Stop" : "Run"}
-                </button>
+                {on ? (
+                  // Stop lives in the header of the detail view; the card restarts
+                  <button type="button" className="btn run restart" title="Stop and start again" onClick={() => onRestart(p)}>
+                    <Restart />
+                    Restart
+                  </button>
+                ) : (
+                  <button type="button" className={"btn run " + (busy ? "stop" : "go")} onClick={() => onToggle(p)}>
+                    {busy ? <Stop /> : <Play />}
+                    {busy ? "Stop" : "Run"}
+                  </button>
+                )}
                 <button type="button" className="btn icon" aria-label={`Show terminal for ${p.name}`} onClick={() => onTerminal(p.id)}>
                   <TermIcon />
                 </button>
