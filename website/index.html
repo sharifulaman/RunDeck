@@ -175,6 +175,10 @@ section { padding: 96px 0; }
 .tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid #0a6d86; visibility: hidden; }
 .os.mine .tag { visibility: visible; }
 .ver { position: relative; text-align: center; color: var(--dim); font-size: 13px; margin-top: 26px; }
+#dl-num { display: inline-block; font-variant-numeric: tabular-nums; }
+#dl-num.bump { animation: dlbump .9s ease; }
+@keyframes dlbump { 30% { color: var(--accent, #00add8); transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { #dl-num.bump { animation: none; } }
 @media (max-width: 960px) { .os-grid { grid-template-columns: 1fr; } }
 
 /* faq */
@@ -619,16 +623,58 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accep
   .catch(() => {});
 
 // Total downloads: GitHub counts every download of every release file.
-// Shown only when the count loads; otherwise the line stays as it was.
-fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { Accept: "application/vnd.github+json" } })
-  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-  .then((releases) => {
-    const total = releases.reduce((n, rel) => n + rel.assets.reduce((m, a) => m + (a.download_count || 0), 0), 0);
-    if (!total) return;
-    document.getElementById("dl-num").textContent = total.toLocaleString("en-US");
-    document.getElementById("dl-count").hidden = false;
-  })
-  .catch(() => {});
+// Shown only when the count loads. It refreshes on its own: every 2 minutes
+// while the page is open, when the visitor comes back to the tab, and +1 right
+// away when they click a download (GitHub's own count catches up shortly after).
+const dlNum = document.getElementById("dl-num");
+const dlBox = document.getElementById("dl-count");
+let dlReal = 0;    // last total GitHub reported
+let dlMine = 0;    // downloads clicked on this page that GitHub may not show yet
+let dlShown = 0;
+
+function showDownloads(n) {
+  if (!n) return;
+  dlBox.hidden = false;
+  if (n === dlShown) return;
+  const from = dlShown || n;
+  dlShown = n;
+  // count up briefly so a change is noticeable
+  const t0 = performance.now(), ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600;
+  const step = (t) => {
+    const k = ms ? Math.min(1, (t - t0) / ms) : 1;
+    dlNum.textContent = Math.round(from + (n - from) * k).toLocaleString("en-US");
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  if (from !== n) {
+    dlNum.classList.remove("bump");
+    void dlNum.offsetWidth;
+    dlNum.classList.add("bump");
+  }
+}
+
+function loadDownloads() {
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((releases) => {
+      const total = releases.reduce((n, rel) => n + rel.assets.reduce((m, a) => m + (a.download_count || 0), 0), 0);
+      // once GitHub has counted the clicks from this page, stop adding them on top
+      dlMine = Math.max(0, dlMine - Math.max(0, total - dlReal));
+      dlReal = total;
+      showDownloads(dlReal + dlMine);
+    })
+    .catch(() => {});
+}
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("[data-asset], #hero-dl");
+  if (!a || !/\/releases\/download\//.test(a.href)) return;
+  dlMine += 1;
+  showDownloads(dlReal + dlMine);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadDownloads(); });
+setInterval(() => { if (!document.hidden) loadDownloads(); }, 120000);
+loadDownloads();
 
 // ---- Themes strip (same colors as the app) ---------------------------------
 const THEMES = [
