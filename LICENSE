@@ -1,23 +1,56 @@
-PROPRIETARY SOFTWARE LICENSE
+RunDeck Freeware License Agreement
 
-Copyright (c) 2026 Shariful Aman. All Rights Reserved.
+Copyright (c) 2026 Shariful Aman. All rights reserved.
 
-NOTICE: This software and its source code are the exclusive property of
-Shariful Aman. Unauthorized copying, modification, distribution, sublicensing,
-or use of this software, in whole or in part, is strictly prohibited.
+By downloading, installing or using RunDeck (the "Software"), you agree to
+these terms. If you do not agree, do not use the Software.
 
-NO PERMISSION IS GRANTED TO:
-  - Copy or reproduce this software or any portion of it
-  - Modify, adapt, translate, or create derivative works
-  - Distribute, publish, sell, sublicense, or transfer this software
-  - Use this software for commercial purposes without written permission
-  - Reverse engineer, decompile, or disassemble this software
+1. Free use
+You may download, install and use the official release builds of the Software
+free of charge, on any number of devices you own or control, for personal or
+commercial work, including work done inside a company or organization.
 
-THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
-AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE
-USE OR INABILITY TO USE THIS SOFTWARE.
+2. Restrictions
+Without prior written permission from the author, you may not:
+  a. sell, rent, lease or sublicense the Software;
+  b. redistribute, mirror or bundle the Software or its installers;
+  c. modify it or create derivative works from it or its source code;
+  d. copy or reuse its source code in other projects;
+  e. reverse engineer, decompile or disassemble it, except where the law
+     expressly allows this despite this restriction;
+  f. remove or alter copyright or license notices;
+  g. use the RunDeck name or logo for another product or service.
 
-For licensing inquiries or permission requests, contact:
-  sharifulaman9@gmail.com
+3. Source code
+Source code that is publicly visible is provided for viewing only. It is not
+open source. Nothing here limits rights you have under the terms of the
+platform that hosts it.
+
+4. Third-party components
+The Software includes third-party components that remain under their own
+licenses. Those licenses apply to those components, and nothing in this
+agreement limits the rights they give you.
+
+5. Ownership
+The Software is licensed, not sold. The author keeps all rights not expressly
+granted here.
+
+6. Termination
+This license ends automatically if you break its terms. You must then stop
+using the Software and delete all copies.
+
+7. No warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NON-INFRINGEMENT.
+
+8. Limitation of liability
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE AUTHOR IS NOT LIABLE FOR ANY
+CLAIM, DAMAGES, DATA LOSS OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS
+USE.
+
+9. Governing law
+This agreement is governed by the laws of Bangladesh, without limiting any
+mandatory consumer rights you have where you live.
+
+Contact for permissions: sharifulamann@gmail.com
