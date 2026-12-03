@@ -5,11 +5,20 @@ import {
   DEFAULT_APPEARANCE,
   loadAppearance,
   saveAppearance,
+  SCROLLBACKS,
   SWATCHES,
+  TERM_FONTS,
   THEMES,
   type Appearance,
   type Theme,
 } from "../theme";
+
+const QUICK = [
+  { text: "ERROR", color: "#ff6b6b" },
+  { text: "WARN", color: "#f5a524" },
+  { text: "INFO", color: "#4dabf7" },
+  { text: "SUCCESS", color: "#3fb950" },
+];
 
 function ThemeCard({ t, on, accent, onPick }: { t: Theme; on: boolean; accent: string | null; onPick: () => void }) {
   const a = accent ?? t.accent;
@@ -221,11 +230,111 @@ export function AppearanceModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
+        <h3 className="sec-title">Terminal</h3>
+
+        <div className="sub">
+          <div className="field">
+            <label className="label" htmlFor="ap-font">Text size</label>
+            <div className="range">
+              <input id="ap-font" type="range" min={10} max={20} step={1} value={a.fontSize} onChange={(e) => set("fontSize", Number(e.target.value))} />
+              <span className="mono">{a.fontSize}px</span>
+            </div>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ap-line">Line spacing</label>
+            <div className="range">
+              <input id="ap-line" type="range" min={1} max={1.8} step={0.05} value={a.lineHeight} onChange={(e) => set("lineHeight", Number(e.target.value))} />
+              <span className="mono">{a.lineHeight.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
+
         <div className="field">
-          <label className="label" htmlFor="ap-font">Terminal text size</label>
-          <div className="range">
-            <input id="ap-font" type="range" min={10} max={20} step={1} value={a.fontSize} onChange={(e) => set("fontSize", Number(e.target.value))} />
-            <span className="mono">{a.fontSize}px</span>
+          <label className="label" htmlFor="ap-tfont">Font</label>
+          <div className="row">
+            <select id="ap-tfont" value={a.termFont} onChange={(e) => set("termFont", e.target.value)}>
+              {TERM_FONTS.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+            {a.termFont === "custom" && (
+              <input
+                className="mono"
+                aria-label="Font name"
+                placeholder="Font name, for example Hack"
+                value={a.termFontCustom}
+                onChange={(e) => set("termFontCustom", e.target.value)}
+              />
+            )}
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>Only fonts installed on this computer can show. Otherwise the default is used.</span>
+        </div>
+
+        <div className="sub">
+          <div className="field">
+            <span className="label">Cursor</span>
+            <div className="seg" role="radiogroup" aria-label="Cursor">
+              {(["block", "bar", "underline"] as const).map((c) => (
+                <button key={c} type="button" role="radio" aria-checked={a.cursor === c} className={a.cursor === c ? "on" : ""} onClick={() => set("cursor", c)}>
+                  {c[0].toUpperCase() + c.slice(1)}
+                </button>
+              ))}
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={a.cursorBlink} onChange={(e) => set("cursorBlink", e.target.checked)} />
+              Blinking cursor
+            </label>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ap-scroll">Lines remembered</label>
+            <select id="ap-scroll" value={a.scrollback} onChange={(e) => set("scrollback", Number(e.target.value))}>
+              {SCROLLBACKS.map((n) => (
+                <option key={n} value={n}>{n.toLocaleString()} lines</option>
+              ))}
+            </select>
+            <span className="muted" style={{ fontSize: 12 }}>More lines use more memory.</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <span className="label">Highlight words</span>
+          <span className="muted" style={{ fontSize: 12 }}>Words that show in this color in new terminal output. Not case sensitive.</span>
+          {a.highlights.map((h, i) => (
+            <div className="hl-row" key={i}>
+              <input
+                className="mono"
+                aria-label="Word to highlight"
+                placeholder="Word, for example ERROR"
+                value={h.text}
+                onChange={(e) => set("highlights", a.highlights.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
+              />
+              <input
+                type="color"
+                className="hl-color"
+                aria-label={`Color for ${h.text || "this word"}`}
+                value={h.color}
+                onChange={(e) => set("highlights", a.highlights.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))}
+              />
+              <button type="button" className="btn icon" aria-label="Remove this word" onClick={() => set("highlights", a.highlights.filter((_, j) => j !== i))}>
+                ×
+              </button>
+            </div>
+          ))}
+          <div className="hl-add">
+            {QUICK.map((q) => (
+              <button
+                key={q.text}
+                type="button"
+                className="btn tiny"
+                disabled={a.highlights.some((h) => h.text.toLowerCase() === q.text.toLowerCase())}
+                onClick={() => set("highlights", [...a.highlights, q])}
+              >
+                + {q.text}
+              </button>
+            ))}
+            <button type="button" className="btn tiny" disabled={a.highlights.length >= 20} onClick={() => set("highlights", [...a.highlights, { text: "", color: "#f5a524" }])}>
+              + Your own word
+            </button>
           </div>
         </div>
 

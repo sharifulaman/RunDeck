@@ -1,4 +1,4 @@
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type IMarker } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
 import { api } from "./api";
@@ -13,6 +13,8 @@ type Entry = {
   decoder: TextDecoder;
   /** the unfinished last line of output */
   partial: string;
+  /** sits on the first line not yet checked for highlight words */
+  scanned?: IMarker;
 };
 
 /** Lines that look like a problem. `\b` keeps "errors: 0" and "terror" out. */
@@ -30,11 +32,59 @@ export function setErrorListener(fn: ErrorListener) {
   onErrors = fn;
 }
 
+// words to color in new output, from Appearance
+let rules: { re: RegExp; color: string }[] = [];
+const hex = /^#[0-9a-f]{6}$/i;
+function setRules(list: { text: string; color: string }[]) {
+  rules = list
+    .filter((h) => hex.test(h.color))
+    .map((h) => ({ re: new RegExp(h.text.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), color: h.color }));
+}
+setRules(termColors().highlights);
+
+/** Colors the highlight words in lines printed since the last check. */
+function highlight(e: Entry) {
+  if (!rules.length) return;
+  const buf = e.term.buffer.active;
+  const cursorAbs = buf.baseY + buf.cursorY;
+  // a line is complete once the cursor is below it
+  const from = e.scanned && e.scanned.line >= 0 ? e.scanned.line : Math.max(0, cursorAbs - 300);
+  let made = 0;
+  for (let abs = from; abs < cursorAbs && made < 500; abs++) {
+    const line = buf.getLine(abs);
+    if (!line) continue;
+    const text = line.translateToString(true);
+    if (!text) continue;
+    for (const r of rules) {
+      r.re.lastIndex = 0;
+      for (let m = r.re.exec(text); m && made < 500; m = r.re.exec(text)) {
+        if (!m[0]) {
+          r.re.lastIndex++;
+          continue;
+        }
+        const marker = e.term.registerMarker(abs - cursorAbs);
+        if (marker) {
+          e.term.registerDecoration({ marker, x: m.index, width: m[0].length, foregroundColor: r.color });
+          made++;
+        }
+      }
+    }
+  }
+  e.scanned?.dispose();
+  e.scanned = e.term.registerMarker(0);
+}
+
 // a new look applies to every open terminal right away
 onTermColors((c) => {
+  setRules(c.highlights);
   for (const e of entries.values()) {
     e.term.options.theme = c.theme;
     e.term.options.fontSize = c.fontSize;
+    e.term.options.fontFamily = c.fontFamily;
+    e.term.options.lineHeight = c.lineHeight;
+    e.term.options.cursorStyle = c.cursor;
+    e.term.options.cursorBlink = c.cursorBlink;
+    e.term.options.scrollback = c.scrollback;
     try {
       e.fit.fit();
     } catch {
@@ -46,11 +96,12 @@ onTermColors((c) => {
 function createEntry(id: string): Entry {
   const colors = termColors();
   const term = new Terminal({
-    fontFamily: '"JetBrains Mono", "Cascadia Mono", Menlo, Consolas, ui-monospace, monospace',
+    fontFamily: colors.fontFamily,
     fontSize: colors.fontSize,
-    lineHeight: 1.25,
-    cursorBlink: true,
-    scrollback: 5000,
+    lineHeight: colors.lineHeight,
+    cursorBlink: colors.cursorBlink,
+    cursorStyle: colors.cursor,
+    scrollback: colors.scrollback,
     allowProposedApi: true, // needed for search highlights
     allowTransparency: true, // for the see-through window option
     theme: colors.theme,
@@ -108,7 +159,7 @@ export function writeBase64(id: string, b64: string) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const e = getTerm(id);
-  e.term.write(bytes);
+  e.term.write(bytes, () => highlight(e));
   countErrors(e, id, bytes);
 }
 
@@ -122,6 +173,7 @@ export function resetTerm(id: string) {
   const e = getTerm(id);
   e.term.reset();
   e.search.clearDecorations();
+  e.scanned = undefined;
   e.partial = "";
 }
 
@@ -129,6 +181,7 @@ export function clearTerm(id: string) {
   const e = getTerm(id);
   e.term.clear();
   e.search.clearDecorations();
+  e.scanned = undefined;
 }
 
 /** Everything in the terminal, including scrollback, as plain text. */

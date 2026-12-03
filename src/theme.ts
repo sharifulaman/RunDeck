@@ -148,6 +148,22 @@ export const SWATCHES = [
   { name: "Teal", color: "#14b8a6" },
 ];
 
+/** Fonts offered for the terminal. Only fonts installed on the computer can show. */
+export const TERM_FONTS: { id: string; name: string; stack: string }[] = [
+  { id: "default", name: "JetBrains Mono (default)", stack: '"JetBrains Mono", "Cascadia Mono", Menlo, Consolas, ui-monospace, monospace' },
+  { id: "cascadia", name: "Cascadia Code", stack: '"Cascadia Code", "Cascadia Mono", Consolas, monospace' },
+  { id: "fira", name: "Fira Code", stack: '"Fira Code", "Fira Mono", monospace' },
+  { id: "consolas", name: "Consolas", stack: 'Consolas, "Courier New", monospace' },
+  { id: "menlo", name: "Menlo / Monaco", stack: 'Menlo, Monaco, "SF Mono", monospace' },
+  { id: "courier", name: "Courier New", stack: '"Courier New", Courier, monospace' },
+  { id: "custom", name: "Other…", stack: "" },
+];
+
+/** A word that is colored whenever it shows up in the terminal output. */
+export type Highlight = { text: string; color: string };
+
+export const SCROLLBACKS = [1000, 5000, 10000, 25000, 50000];
+
 export type Appearance = {
   mode: "dark" | "light" | "system";
   dark: string;
@@ -163,6 +179,17 @@ export type Appearance = {
   glass: "off" | "blur" | "clear";
   /** how solid the window stays when see-through, 20..95 (%) */
   opacity: number;
+  /** terminal font: an id from TERM_FONTS */
+  termFont: string;
+  /** font name typed by the user when termFont is "custom" */
+  termFontCustom: string;
+  /** terminal line spacing, 1..1.8 */
+  lineHeight: number;
+  cursor: "block" | "bar" | "underline";
+  cursorBlink: boolean;
+  /** lines the terminal remembers above the screen */
+  scrollback: number;
+  highlights: Highlight[];
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -177,6 +204,13 @@ export const DEFAULT_APPEARANCE: Appearance = {
   fontSize: 13,
   glass: "off",
   opacity: 70,
+  termFont: "default",
+  termFontCustom: "",
+  lineHeight: 1.25,
+  cursor: "block",
+  cursorBlink: true,
+  scrollback: 5000,
+  highlights: [],
 };
 
 const KEY = "rundeck-appearance";
@@ -264,6 +298,12 @@ export function activeTheme(a: Appearance): Theme {
 export type TermColors = {
   theme: Record<string, string>;
   fontSize: number;
+  fontFamily: string;
+  lineHeight: number;
+  cursor: Appearance["cursor"];
+  cursorBlink: boolean;
+  scrollback: number;
+  highlights: Highlight[];
   match: { matchBackground: string; activeMatchBackground: string; matchOverviewRuler: string; activeMatchColorOverviewRuler: string };
   errorMatch: { matchBackground: string; activeMatchBackground: string; matchOverviewRuler: string; activeMatchColorOverviewRuler: string };
 };
@@ -352,8 +392,18 @@ export function applyAppearance(a: Appearance) {
   root.dataset.glass = a.glass;
   root.style.colorScheme = t.mode;
 
+  const font = TERM_FONTS.find((f) => f.id === a.termFont) ?? TERM_FONTS[0];
+  const typed = (a.termFontCustom ?? "").replace(/["';\\]/g, "").trim();
+  const fontFamily = font.id === "custom" && typed ? `"${typed}", ${TERM_FONTS[0].stack}` : font.id === "custom" ? TERM_FONTS[0].stack : font.stack;
+
   current = {
     fontSize: a.fontSize,
+    fontFamily,
+    lineHeight: Math.min(2, Math.max(1, Number(a.lineHeight) || 1.25)),
+    cursor: a.cursor,
+    cursorBlink: a.cursorBlink,
+    scrollback: SCROLLBACKS.includes(a.scrollback) ? a.scrollback : 5000,
+    highlights: (a.highlights ?? []).filter((h) => h.text.trim()).slice(0, 20),
     theme: {
       // see-through: let the terminal panel's own translucent background show
       background: glass ? "rgba(0, 0, 0, 0)" : t.deep,
