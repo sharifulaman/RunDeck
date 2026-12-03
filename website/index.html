@@ -609,21 +609,20 @@ function setLinks() {
 }
 setLinks();
 
-fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
-  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-  .then((rel) => {
-    for (const [key, test] of Object.entries(MATCH)) {
-      const asset = rel.assets.find((x) => test(x.name));
-      if (asset) links[key] = asset.browser_download_url;
-    }
-    const v = (rel.tag_name || "").replace(/^v/, "");
-    if (v) document.querySelectorAll(".ver-num").forEach((el) => (el.textContent = v));
-    setLinks();
-  })
-  .catch(() => {});
+// Point the buttons at the newest release's files (called with the release data below).
+function applyRelease(rel) {
+  if (!rel || !rel.assets) return;
+  for (const [key, test] of Object.entries(MATCH)) {
+    const asset = rel.assets.find((x) => test(x.name));
+    if (asset) links[key] = asset.browser_download_url;
+  }
+  const v = (rel.tag_name || "").replace(/^v/, "");
+  if (v) document.querySelectorAll(".ver-num").forEach((el) => (el.textContent = v));
+  setLinks();
+}
 
 // Total downloads: GitHub counts every download of every release file.
-// Shown only when the count loads. It refreshes on its own: every 2 minutes
+// Shown once a count is known. It refreshes on its own: every 3 minutes
 // while the page is open, when the visitor comes back to the tab, and +1 right
 // away when they click a download (GitHub's own count catches up shortly after).
 const dlNum = document.getElementById("dl-num");
@@ -653,18 +652,51 @@ function showDownloads(n) {
   }
 }
 
+const DL_KEY = "rd-downloads";
+
+// Our own /api/downloads (see _worker.js) asks GitHub for everyone, so visitors never
+// hit GitHub's 60-per-hour limit. If it is missing (local preview), ask GitHub directly.
+async function fetchDownloads() {
+  try {
+    const r = await fetch("/api/downloads", { cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      if (typeof d.total === "number") return d;
+    }
+  } catch {}
+  const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { Accept: "application/vnd.github+json" } });
+  if (!r.ok) throw new Error(r.status);
+  const releases = (await r.json()).filter((rel) => !rel.draft);
+  return {
+    total: releases.reduce((n, rel) => n + rel.assets.reduce((m, a) => m + (a.download_count || 0), 0), 0),
+    latest: releases.find((rel) => !rel.prerelease) || releases[0] || null,
+  };
+}
+
+let releaseApplied = false;
+let lastLoad = 0;
 function loadDownloads() {
-  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((releases) => {
-      const total = releases.reduce((n, rel) => n + rel.assets.reduce((m, a) => m + (a.download_count || 0), 0), 0);
-      // once GitHub has counted the clicks from this page, stop adding them on top
-      dlMine = Math.max(0, dlMine - Math.max(0, total - dlReal));
-      dlReal = total;
+  if (Date.now() - lastLoad < 30000) return; // tab switching should not spam requests
+  lastLoad = Date.now();
+  fetchDownloads()
+    .then((d) => {
+      if (!releaseApplied && d.latest) { applyRelease(d.latest); releaseApplied = true; }
+      // once the real count includes the clicks from this page, stop adding them on top
+      dlMine = Math.max(0, dlMine - Math.max(0, d.total - dlReal));
+      dlReal = d.total;
+      try { localStorage.setItem(DL_KEY, String(d.total)); } catch {}
       showDownloads(dlReal + dlMine);
     })
-    .catch(() => {});
+    .catch(() => {
+      // offline or rate limited: show the last count this browser saw
+      const saved = Number(localStorage.getItem(DL_KEY) || 0);
+      if (saved && !dlReal) { dlReal = saved; showDownloads(dlReal + dlMine); }
+    });
 }
+
+// show the remembered count instantly, then refresh it
+const savedCount = Number(localStorage.getItem(DL_KEY) || 0);
+if (savedCount) { dlReal = savedCount; showDownloads(savedCount); }
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("[data-asset], #hero-dl");
@@ -673,7 +705,7 @@ document.addEventListener("click", (e) => {
   showDownloads(dlReal + dlMine);
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadDownloads(); });
-setInterval(() => { if (!document.hidden) loadDownloads(); }, 120000);
+setInterval(() => { if (!document.hidden) loadDownloads(); }, 3 * 60000);
 loadDownloads();
 
 // ---- Themes strip (same colors as the app) ---------------------------------
