@@ -252,3 +252,65 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
 /* see-through window */
 html[data-glass="blur"], html[data-glass="clear"] { background: transparent; }
 html[data-glass="blur"] .modal, html[data-glass="clear"] .modal, html[data-glass="blur"] .menu, html[data-glass="clear"] .menu { background: var(--card-solid); }
+
+/* API tester */
+.apit { flex: 1; min-height: 0; display: flex; background: var(--deep); overflow: hidden; }
+.apit-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tab-gap { width: 1px; height: 16px; align-self: center; margin: 0 6px; background: var(--line2); flex: none; }
+.apit-bar { display: flex; gap: 8px; padding: 10px; background: var(--side); border-bottom: 1px solid var(--line); }
+.apit-bar select, .apit-bar input { height: 36px; border-radius: 8px; border: 1px solid var(--line2); background: var(--deep); color: var(--text); font-size: 13px; padding: 0 10px; font-family: var(--sans); }
+.apit-bar select { font-weight: 700; flex: none; }
+.apit-bar input { flex: 1; min-width: 0; font-family: var(--mono); }
+.apit-bar .btn { flex: none; height: 36px; }
+.apit-note { margin: 0; padding: 8px 14px; font-size: 12.5px; color: var(--amber-ink); background: var(--stop-soft); border-bottom: 1px solid var(--line); }
+.apit-saved { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.apit-saved .chip { display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 999px; background: var(--card); padding: 0 4px 0 4px; max-width: 100%; }
+.chip-main { border: 0; background: transparent; color: var(--text2); font-family: var(--mono); font-size: 12px; padding: 4px 6px 4px 8px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-main:hover { color: var(--text); }
+.chip-main b { font-weight: 700; color: var(--accent-ink); }
+.chip-main b.m-delete { color: var(--red); }
+.chip-main b.m-post, .chip-main b.m-put, .chip-main b.m-patch { color: var(--amber-ink); }
+.apit-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.apit-col { min-width: 0; min-height: 200px; display: flex; flex-direction: column; flex: 1 1 0; overflow: hidden; }
+.apit-col.req { flex: 0 0 42%; min-height: 210px; border-bottom: 1px solid var(--line); }
+.apit-tabs { display: flex; align-items: center; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); flex: none; }
+.apit-tabs button { height: 30px; white-space: nowrap; padding: 0 12px; border: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.apit-tabs button:hover:not(:disabled) { color: var(--text); }
+.apit-tabs button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.apit-tabs button:disabled { opacity: .5; cursor: default; }
+.apit-meta { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); padding: 0 6px; white-space: nowrap; }
+.pill-s { white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-weight: 700; border: 1px solid var(--line2); }
+.pill-s.ok { color: var(--green); border-color: var(--green-line); }
+.pill-s.mid { color: var(--amber-ink); border-color: var(--amber-ink); }
+.pill-s.bad { color: var(--red); border-color: var(--red-line); }
+.apit textarea { flex: 1; min-height: 60px; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); padding: 12px 14px; font-size: 12.5px; line-height: 1.5; }
+.apit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.apit textarea::placeholder { color: var(--placeholder); }
+.apit-out { flex: 1; min-height: 60px; margin: 0; padding: 12px 14px; overflow: auto; font-size: 12.5px; line-height: 1.5; color: var(--text2); white-space: pre-wrap; word-break: break-word; }
+.apit-empty, .apit-error { margin: 0; padding: 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.apit-error { color: var(--red); }
+.apit-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px; border-top: 1px solid var(--line); font-size: 12px; flex: none; }
+
+/* endpoints found in the code */
+.apit-routes { width: 250px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--side); }
+.rt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 6px 14px; font-size: 12.5px; }
+.rt-filter { margin: 0 10px 8px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--deep); color: var(--text); font-size: 12.5px; font-family: var(--sans); min-width: 0; }
+.rt-filter::placeholder { color: var(--placeholder); }
+.rt-list { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 6px; }
+.rt-item { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text2); text-align: left; font-family: var(--mono); font-size: 12px; }
+.rt-item:hover { background: var(--hover); color: var(--text); }
+.rt-item.on { background: var(--sel-bg); box-shadow: inset 2px 0 0 var(--accent); color: var(--text); }
+.rt-item b { flex: none; width: 50px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; color: var(--accent-ink); }
+.rt-item span { min-width: 0; overflow-wrap: anywhere; }
+.rt-item b.m-post, .rt-item b.m-put, .rt-item b.m-patch { color: var(--amber-ink); }
+.rt-item b.m-delete { color: var(--red); }
+.rt-note { margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.4; color: var(--dim); }
+.btn.pressed { border-color: var(--accent); color: var(--accent-ink); }
+@media (max-width: 1100px) { .apit-routes { width: 210px; } }
+
+/* header and body shortcuts under the request box */
+.apit-suggest { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); flex: none; }
+.apit-suggest .sg { height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card); color: var(--text2); font-size: 12px; font-weight: 600; }
+.apit-suggest .sg:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.apit-suggest .sg:disabled { opacity: .45; cursor: default; }
+.apit-suggest .muted { font-size: 11.5px; }

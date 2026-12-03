@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { Live } from "../App";
 import { disposeTerm, hasTerm } from "../terminals";
 import { taskRunId, type Project } from "../types";
+import { ApiTester } from "./ApiTester";
 import { TerminalPane } from "./TerminalPane";
 import { statusOf, TermIcon } from "./Sidebar";
 
@@ -69,6 +70,7 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
       .map((t, i) => ({ key: i as number | undefined, label: t.name, runId: taskRunId(p.id, i) }))
       .filter((t) => live.running.has(t.runId) || hasTerm(t.runId) || t.key === safeTab),
   ];
+  const [view, setView] = useState<"terminal" | "api">("terminal");
   const [, redraw] = useState(0);
   /** Close an extra command's tab: stop it if it runs, drop its terminal, go back to Main. */
   const closeTab = async (runId: string, key: number) => {
@@ -89,6 +91,63 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
     redraw((n) => n + 1);
   };
   const active = tabs.find((t) => t.key === safeTab) ?? tabs[0];
+
+  const onApi = view === "api";
+  const tabStrip = (
+    <div className="term-tabs" role="tablist">
+      {tabs.map((t) => {
+        const on = !onApi && t.runId === active.runId;
+        const pick = () => {
+          setView("terminal");
+          onTab(t.key);
+        };
+        return (
+          <div
+            key={t.runId}
+            role="tab"
+            tabIndex={0}
+            aria-selected={on}
+            className={"term-tab" + (on ? " on" : "")}
+            onClick={pick}
+            onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && pick()}
+          >
+            {live.running.has(t.runId) && <span className="dot on" />}
+            {t.label}
+            {(live.errors[t.runId] ?? 0) > 0 && <span className="badge err">{live.errors[t.runId]}</span>}
+            {t.key !== undefined && (
+              <button
+                type="button"
+                className="tab-x"
+                aria-label={`Close ${t.label} tab`}
+                title="Close tab (stops it if it is running)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeTab(t.runId, t.key!);
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <span className="tab-gap" aria-hidden="true" />
+      <div
+        role="tab"
+        tabIndex={0}
+        aria-selected={onApi}
+        className={"term-tab" + (onApi ? " on" : "")}
+        onClick={() => setView("api")}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setView("api")}
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M22 2 11 13" />
+          <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+        </svg>
+        API tester
+      </div>
+    </div>
+  );
 
   return (
     <main className="detail">
@@ -192,7 +251,14 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
         </div>
       )}
 
-      {showTerm ? (
+      {onApi ? (
+        <section className="terminal">
+          <div className="terminal-bar">
+            <div className="term-left">{tabStrip}</div>
+          </div>
+          <ApiTester key={p.id} project={p} running={live.running.has(p.id)} />
+        </section>
+      ) : showTerm ? (
         <TerminalPane
           key={active.runId}
           id={active.runId}
@@ -200,41 +266,7 @@ export function Detail({ project: p, live, showTerm, tab, onTab, onToggle, onTog
           running={live.running.has(active.runId)}
           errors={live.errors[active.runId] ?? 0}
           onSeenErrors={() => onSeenErrors(active.runId)}
-          tabs={
-            tabs.length > 1 ? (
-              <div className="term-tabs" role="tablist">
-                {tabs.map((t) => (
-                  <div
-                    key={t.runId}
-                    role="tab"
-                    tabIndex={0}
-                    aria-selected={t.runId === active.runId}
-                    className={"term-tab" + (t.runId === active.runId ? " on" : "")}
-                    onClick={() => onTab(t.key)}
-                    onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && onTab(t.key)}
-                  >
-                    {live.running.has(t.runId) && <span className="dot on" />}
-                    {t.label}
-                    {(live.errors[t.runId] ?? 0) > 0 && <span className="badge err">{live.errors[t.runId]}</span>}
-                    {t.key !== undefined && (
-                      <button
-                        type="button"
-                        className="tab-x"
-                        aria-label={`Close ${t.label} tab`}
-                        title="Close tab (stops it if it is running)"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          closeTab(t.runId, t.key!);
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : null
-          }
+          tabs={tabStrip}
         />
       ) : (
         <section className="hidden-note">

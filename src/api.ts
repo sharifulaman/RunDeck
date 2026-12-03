@@ -6,6 +6,19 @@ export type GitSetup = { git: boolean; name: string; email: string; key: SshKey 
 export type GitHost = "github" | "gitlab" | "bitbucket";
 export type HostTest = { ok: boolean; message: string };
 
+export type ApiRequest = { method: string; url: string; headers: [string, string][]; body: string | null };
+export type ApiResult = {
+  status: number;
+  status_text: string;
+  ms: number;
+  size: number;
+  truncated: boolean;
+  headers: [string, string][];
+  body: string;
+};
+
+export type RouteInfo = { method: string; path: string; file: string; line: number; body: string | null };
+
 export const api = {
   listProjects: () => invoke<Project[]>("list_projects"),
   saveProject: (project: Project) => invoke<Project>("save_project", { project }),
@@ -21,6 +34,8 @@ export const api = {
   restartingIds: () => invoke<string[]>("restarting_ids"),
   portStatus: (ports: number[]) => invoke<number[]>("port_status", { ports }),
   openPort: (port: number) => invoke<void>("open_port", { port }),
+  sendRequest: (request: ApiRequest) => invoke<ApiResult>("send_request", { request }),
+  scanRoutes: (dir: string) => invoke<RouteInfo[]>("scan_routes", { dir }),
   stats: () => invoke<Record<string, Usage>>("stats"),
   detectProject: (dir: string) => invoke<Detected | null>("detect_project", { dir }),
   exportProjects: (path: string) => invoke<void>("export_projects", { path }),

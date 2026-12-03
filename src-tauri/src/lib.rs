@@ -1,5 +1,7 @@
+mod api;
 mod detect;
 mod git;
+mod routes;
 mod runner;
 mod store;
 mod watcher;
@@ -258,6 +260,28 @@ fn stop_project(state: State<AppState>, id: String) -> Result<(), String> {
         return Ok(());
     }
     state.mgr.stop(&id)
+}
+
+/// Sends one request for the API tester (off the main thread, it can take a while).
+#[tauri::command]
+async fn send_request(request: api::ApiRequest) -> Result<api::ApiResponse, String> {
+    tauri::async_runtime::spawn_blocking(move || api::send(request))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Looks through a project's source files for the routes it defines (for the API tester).
+#[tauri::command]
+async fn scan_routes(dir: String) -> Result<Vec<routes::Route>, String> {
+    let path = runner::expand_home(&dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        if !path.is_dir() {
+            return Err("That folder does not exist.".to_string());
+        }
+        Ok(routes::scan(&path))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -565,6 +589,8 @@ pub fn run() {
             export_projects,
             import_projects,
             save_text,
+            send_request,
+            scan_routes,
             open_ssh_keys_page,
             git::git_setup_info,
             git::git_set_identity,
