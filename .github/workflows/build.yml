@@ -5,6 +5,10 @@ on:
   push:
     branches: [main, fixthis]
     tags: ["v*"]
+    # website-only changes are deployed by deploy-website.yml, no installers needed
+    paths-ignore:
+      - "website/**"
+      - ".github/workflows/deploy-website.yml"
 
 permissions:
   contents: write

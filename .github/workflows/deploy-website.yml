@@ -1,0 +1,33 @@
+name: Deploy website
+
+# Publishes the website/ folder to Cloudflare Pages (https://rundeckapp.pages.dev)
+# whenever it changes on main. Can also be run by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/deploy-website.yml"
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-website
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy website --project-name rundeckapp --branch main --commit-hash ${{ github.sha }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
