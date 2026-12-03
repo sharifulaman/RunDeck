@@ -175,10 +175,6 @@ section { padding: 96px 0; }
 .tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid #0a6d86; visibility: hidden; }
 .os.mine .tag { visibility: visible; }
 .ver { position: relative; text-align: center; color: var(--dim); font-size: 13px; margin-top: 26px; }
-#dl-num { display: inline-block; font-variant-numeric: tabular-nums; }
-#dl-num.bump { animation: dlbump .9s ease; }
-@keyframes dlbump { 30% { color: var(--accent, #00add8); transform: scale(1.18); } }
-@media (prefers-reduced-motion: reduce) { #dl-num.bump { animation: none; } }
 @media (max-width: 960px) { .os-grid { grid-template-columns: 1fr; } }
 
 /* faq */
@@ -504,7 +500,7 @@ h2 { letter-spacing: -0.035em; }
         </div>
       </div>
     </div>
-    <p class="ver" id="ver-line">Version <span class="ver-num">0.1.0</span><span id="dl-count" hidden> · <b id="dl-num"></b> downloads</span> · <a id="all-releases" href="#">All releases</a></p>
+    <p class="ver" id="ver-line">Version <span class="ver-num">0.1.0</span> · <a id="all-releases" href="#">All releases</a></p>
   </div>
 </section>
 
@@ -621,92 +617,17 @@ function applyRelease(rel) {
   setLinks();
 }
 
-// Total downloads: GitHub counts every download of every release file.
-// Shown once a count is known. It refreshes on its own: every 3 minutes
-// while the page is open, when the visitor comes back to the tab, and +1 right
-// away when they click a download (GitHub's own count catches up shortly after).
-const dlNum = document.getElementById("dl-num");
-const dlBox = document.getElementById("dl-count");
-let dlReal = 0;    // last total GitHub reported
-let dlMine = 0;    // downloads clicked on this page that GitHub may not show yet
-let dlShown = 0;
-
-function showDownloads(n) {
-  if (!n) return;
-  dlBox.hidden = false;
-  if (n === dlShown) return;
-  const from = dlShown || n;
-  dlShown = n;
-  // count up briefly so a change is noticeable
-  const t0 = performance.now(), ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600;
-  const step = (t) => {
-    const k = ms ? Math.min(1, (t - t0) / ms) : 1;
-    dlNum.textContent = Math.round(from + (n - from) * k).toLocaleString("en-US");
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-  if (from !== n) {
-    dlNum.classList.remove("bump");
-    void dlNum.offsetWidth;
-    dlNum.classList.add("bump");
-  }
-}
-
-const DL_KEY = "rd-downloads";
-
-// Our own /api/downloads (see _worker.js) asks GitHub for everyone, so visitors never
-// hit GitHub's 60-per-hour limit. If it is missing (local preview), ask GitHub directly.
-async function fetchDownloads() {
-  try {
-    const r = await fetch("/api/downloads", { cache: "no-store" });
-    if (r.ok) {
-      const d = await r.json();
-      if (typeof d.total === "number") return d;
-    }
-  } catch {}
-  const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { Accept: "application/vnd.github+json" } });
-  if (!r.ok) throw new Error(r.status);
-  const releases = (await r.json()).filter((rel) => !rel.draft);
-  return {
-    total: releases.reduce((n, rel) => n + rel.assets.reduce((m, a) => m + (a.download_count || 0), 0), 0),
-    latest: releases.find((rel) => !rel.prerelease) || releases[0] || null,
-  };
-}
-
-let releaseApplied = false;
-let lastLoad = 0;
-function loadDownloads() {
-  if (Date.now() - lastLoad < 30000) return; // tab switching should not spam requests
-  lastLoad = Date.now();
-  fetchDownloads()
-    .then((d) => {
-      if (!releaseApplied && d.latest) { applyRelease(d.latest); releaseApplied = true; }
-      // once the real count includes the clicks from this page, stop adding them on top
-      dlMine = Math.max(0, dlMine - Math.max(0, d.total - dlReal));
-      dlReal = d.total;
-      try { localStorage.setItem(DL_KEY, String(d.total)); } catch {}
-      showDownloads(dlReal + dlMine);
-    })
-    .catch(() => {
-      // offline or rate limited: show the last count this browser saw
-      const saved = Number(localStorage.getItem(DL_KEY) || 0);
-      if (saved && !dlReal) { dlReal = saved; showDownloads(dlReal + dlMine); }
-    });
-}
-
-// show the remembered count instantly, then refresh it
-const savedCount = Number(localStorage.getItem(DL_KEY) || 0);
-if (savedCount) { dlReal = savedCount; showDownloads(savedCount); }
-
-document.addEventListener("click", (e) => {
-  const a = e.target.closest && e.target.closest("[data-asset], #hero-dl");
-  if (!a || !/\/releases\/download\//.test(a.href)) return;
-  dlMine += 1;
-  showDownloads(dlReal + dlMine);
-});
-document.addEventListener("visibilitychange", () => { if (!document.hidden) loadDownloads(); });
-setInterval(() => { if (!document.hidden) loadDownloads(); }, 3 * 60000);
-loadDownloads();
+// Newest release: our own /api/downloads (see _worker.js) asks GitHub for everyone,
+// so visitors never hit GitHub's 60-per-hour limit. If it is missing (local preview),
+// ask GitHub directly. If both fail, the v0.1.0 links above stay.
+fetch("/api/downloads")
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((d) => d.latest || Promise.reject("no release"))
+  .catch(() =>
+    fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status))))
+  .then(applyRelease)
+  .catch(() => {});
 
 // ---- Themes strip (same colors as the app) ---------------------------------
 const THEMES = [
