@@ -6,6 +6,9 @@
   "permissions": [
     "core:default",
     "dialog:default",
-    "core:window:allow-set-effects"
+    "core:window:allow-set-effects",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
   ]
 }

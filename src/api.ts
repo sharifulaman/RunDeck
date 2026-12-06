@@ -31,4 +31,6 @@ export const api = {
   sshGenerateKey: (email: string) => invoke<SshKey>("ssh_generate_key", { email }),
   sshTestHost: (hostId: GitHost) => invoke<HostTest>("ssh_test_host", { hostId }),
   openSshKeysPage: (hostId: GitHost) => invoke<void>("open_ssh_keys_page", { hostId }),
+  getAutostart: () => invoke<boolean>("get_autostart"),
+  setAutostart: (enable: boolean) => invoke<void>("set_autostart", { enable }),
 };

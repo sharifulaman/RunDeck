@@ -17,6 +17,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager as _, State,
 };
+use tauri_plugin_autostart::ManagerExt;
 
 /// Auto-restart gives up after this many crashes in a minute, so a broken
 /// program does not loop forever.
@@ -468,9 +469,27 @@ fn on_exit(handle: &AppHandle, id: String, code: Option<u32>, by_user: bool) {
     });
 }
 
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enable: bool) -> Result<(), String> {
+    if enable {
+        app.autolaunch().enable().map_err(|e| e.to_string())
+    } else {
+        app.autolaunch().disable().map_err(|e| e.to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -569,7 +588,9 @@ pub fn run() {
             git::git_setup_info,
             git::git_set_identity,
             git::ssh_generate_key,
-            git::ssh_test_host
+            git::ssh_test_host,
+            get_autostart,
+            set_autostart
         ])
         .build(tauri::generate_context!())
         .expect("error while building RunDeck")

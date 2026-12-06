@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "../api";
 import {
   activeTheme,
   applyAppearance,
@@ -76,6 +77,16 @@ function ColorPick({ value, fallback, onChange, label }: { value: string | null;
 
 export function AppearanceModal({ onClose }: { onClose: () => void }) {
   const [a, setA] = useState<Appearance>(loadAppearance);
+  const [autostart, setAutostart] = useState(false);
+
+  useEffect(() => {
+    api.getAutostart().then(setAutostart).catch(() => {});
+  }, []);
+
+  function toggleAutostart(on: boolean) {
+    setAutostart(on);
+    api.setAutostart(on).catch(() => api.getAutostart().then(setAutostart).catch(() => {}));
+  }
 
   // every change shows right away and is remembered
   useEffect(() => {
@@ -100,7 +111,10 @@ export function AppearanceModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal wide" role="dialog" aria-label="Appearance">
-        <h2>Appearance</h2>
+        <div className="modal-head">
+          <h2>Appearance</h2>
+          <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>×</button>
+        </div>
 
         <div className="field">
           <span className="label">Mode</span>
@@ -336,6 +350,20 @@ export function AppearanceModal({ onClose }: { onClose: () => void }) {
               + Your own word
             </button>
           </div>
+        </div>
+
+        <h3 className="sec-title">Startup</h3>
+
+        <div className="field">
+          <span className="label">Launch at login</span>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={autostart}
+              onChange={(e) => toggleAutostart(e.target.checked)}
+            />
+            Start RunDeck automatically when you log in and keep it in the tray
+          </label>
         </div>
 
         <div className="actions">
