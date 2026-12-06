@@ -36,9 +36,25 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-button { font-family: inherit; cursor: pointer; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; touch-action: manipulation; }
+button { font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* touch & pen support */
+input, textarea, select { touch-action: manipulation; }
+.btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; min-height: 36px; min-width: 36px; }
+.card-main { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.list { -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+.terminal { touch-action: pan-y pinch-zoom; }
+@media (pointer: coarse) {
+  /* larger tap targets on touch / pen screens */
+  .btn { min-height: 44px; padding: 0 16px; }
+  .btn.icon { width: 44px; height: 44px; }
+  .menu button { padding: 12px 14px; }
+  .card-actions { gap: 12px; }
+  .term-tab { height: 36px; padding: 0 14px; }
+  .check input[type="checkbox"] { width: 18px; height: 18px; }
+}
 .mono { font-family: var(--mono); }
 .muted { color: var(--muted); }
 .ellipsis, .path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
